@@ -1,0 +1,5 @@
+# Kết quả build. Giữ full_v1.hex để nạp được ngay, không cần cài trình biên dịch
+build/*
+!build/full_v1.hex
+*.exe
+__pycache__/

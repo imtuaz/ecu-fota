@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECU-GW · Bảng đồng hồ xe</title>
+<style>
+:root {
+  --bg: #070b12; --card: #0e1521; --card2: #131c2b; --line: #1e293b; --text: #e8eef8; --dim: #8693a8;
+  --accent: #38bdf8; --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --amber: #fbbf24; --blue: #60a5fa;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 12px 18px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #0b1220, #070b12); }
+.brand { display: flex; align-items: center; gap: 12px; }
+.logo { font-weight: 800; letter-spacing: .4px; background: linear-gradient(135deg, #38bdf8, #818cf8); color: #031018;
+  padding: 6px 9px; border-radius: 8px; }
+.brand h1 { font-size: 17px; margin: 0; font-weight: 650; }
+.brand p { margin: 0; color: var(--dim); font-size: 12px; }
+.conn { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; font-size: 12.5px;
+  background: #182131; color: var(--dim); }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+.chip.on { color: #bbf7d0; background: #0d2618; } .chip.on::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.chip.wait { color: #fde68a; } .chip.wait::before { background: var(--warn); }
+.chip.phone { color: #e9d5ff; background: #241533; } .chip.phone::before { background: #c084fc; box-shadow: 0 0 8px #c084fc; }
+.btn { background: #182335; border: 1px solid #263449; border-radius: 9px; padding: 7px 12px; transition: background .15s, border-color .15s, box-shadow .15s; }
+.btn:hover { background: #1f2d44; }
+.btn.primary { background: #0e7490; border-color: #0891b2; }
+.btn.primary:hover { background: #0891b2; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.active { background: #0c3a4f; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; color: #e0f6ff; }
+.btn.danger.active { background: #3b1215; border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger) inset; }
+
+main { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 14px; padding: 14px 18px 18px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.card h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+
+/* ---- Canh duong ---- */
+.scene { position: relative; overflow: hidden; aspect-ratio: 16 / 9; min-height: 300px; }
+@media (max-width: 560px) { .scene { min-height: 0; } }   /* man hinh hep (dien thoai): khong tran ngang */
+#road { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 10px;
+  font-weight: 700; letter-spacing: .3px; background: rgba(15, 23, 42, .78); border: 1px solid #334155; backdrop-filter: blur(4px);
+  white-space: nowrap; }
+.banner.danger { background: rgba(127, 29, 29, .85); border-color: #f87171; animation: pulse .5s infinite alternate; }
+.banner.warn { background: rgba(120, 53, 15, .85); border-color: #fbbf24; }
+.banner.info { background: rgba(12, 74, 110, .9); border-color: #38bdf8; }
+@keyframes pulse { from { box-shadow: 0 0 0 rgba(239, 68, 68, .0); } to { box-shadow: 0 0 22px rgba(239, 68, 68, .65); } }
+.hidden { display: none !important; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(5, 8, 14, .72); backdrop-filter: blur(3px); }
+.overlay .box { max-width: 460px; text-align: center; padding: 22px; }
+.overlay h3 { margin: 0 0 8px; font-size: 20px; }
+.overlay ol { text-align: left; color: #c3cfdf; margin: 10px 0 16px; padding-left: 20px; }
+.overlay .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.fota-box, .bb-box { background: rgba(10, 16, 26, .94); border: 1px solid #2b3b55; border-radius: 14px; padding: 18px 20px; }
+.fota-box { width: min(600px, 94%); }
+.fota-title { font-weight: 700; font-size: 18px; }
+.fota-sub { margin-top: 3px; color: #a9b7cc; font-size: 13.5px; }
+/* So do bo nho luc nap: o A (ban dang chay), o B (ban du phong) */
+.mem { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: center; gap: 6px; margin-bottom: 14px; }
+.mem-h { font-size: 13px; color: #a9b7cc; margin-bottom: 6px; } .mem-h b { color: var(--text); font-size: 15px; margin-right: 5px; }
+.mem-t { position: relative; height: 84px; border: 1px solid #334155; border-radius: 10px; background: #0b111c; overflow: hidden; }
+.mem-f { position: absolute; top: 0; bottom: 0; left: 0; width: 0; }
+.mem-f.run { background: #14532d; } .mem-f.new { background: #0c4a6e; } .mem-f.bad { background: #7f1d1d; } .mem-f.bak { background: #713f12; }
+.mem-v { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 28px; font-weight: 700; }
+.mem-v small { font-size: 15px; font-weight: 600; }
+.mem-a { margin-top: 5px; font: 11.5px Consolas, "Cascadia Mono", monospace; color: #7c8aa1; }
+.mem-m { text-align: center; font-size: 30px; line-height: 1; color: #fbbf24; }
+/* Hop den: do thi 5 giay cuoi */
+#bb { grid-template-rows: minmax(0, 1fr); }                       /* hang cao dung bang khung canh, khong phinh theo noi dung */
+.bb-box { width: min(740px, 96%); max-height: 97%; padding: 14px 18px 10px; display: flex; flex-direction: column; }
+.bb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+#bbSvg { display: block; width: 100%; flex: 0 1 auto; min-height: 0; margin-top: 8px; touch-action: none; }   /* khung canh thap thi do thi tu co lai */
+@media (max-width: 700px) { #fota, #bb { position: fixed; z-index: 60; } }   /* man hinh hep: hien de len ca trang */
+#bbTip { font-size: 13.5px; color: #cbd5e1; min-height: 20px; font-variant-numeric: tabular-nums; }
+.bb-grid { stroke: #1e293b; } .bb-axis { stroke: #475569; } .bb-t { fill: #a9b7cc; font-size: 12.5px; } .bb-now { stroke: #94a3b8; stroke-dasharray: 4 4; }
+.bb-v { fill: #f1f5f9; font-size: 15px; font-weight: 700; } .bb-line { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.bb-track { fill: #162033; } .bb-cross { stroke: #e2e8f0; stroke-width: 1; }
+
+/* ---- Cum dong ho ---- */
+.cluster { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.gauge-wrap { position: relative; width: min(100%, 300px); margin: 0 auto; }
+#gauge { width: 100%; height: auto; display: block; }
+.g-track { fill: none; stroke: #1a2436; stroke-width: 13; stroke-linecap: round; }
+.g-red { fill: none; stroke: rgba(239, 68, 68, .55); stroke-width: 13; }
+.g-val { fill: none; stroke: url(#gArc); stroke-width: 13; stroke-linecap: round; }
+.g-tick { stroke: #3b4a63; stroke-width: 2; } .g-tick.major { stroke: #8fa3c0; stroke-width: 3; }
+.g-lbl { fill: #9fb0c8; font-size: 15px; text-anchor: middle; dominant-baseline: middle; font-weight: 600; }
+.g-needle { fill: #f97316; filter: drop-shadow(0 0 4px rgba(249, 115, 22, .8)); }
+.g-hub { fill: #0e1521; stroke: #f97316; stroke-width: 3; }
+.g-speed { fill: #f1f5f9; font-size: 50px; font-weight: 700; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.g-speed.over { fill: #f87171; }
+.g-unit { fill: #8693a8; font-size: 14px; text-anchor: middle; letter-spacing: .1em; }
+.ver-badge { position: absolute; top: 6px; right: 0; font-size: 12px; color: var(--dim); }
+.ver-badge b { color: var(--text); font-size: 15px; }
+.cruise-badge { position: absolute; top: 4px; left: 0; font-size: 12px; color: #86efac; padding: 2px 9px; border: 1px solid #166534;
+  border-radius: 999px; background: #052e16; }
+.cruise-badge b { font-size: 14px; color: #dcfce7; }
+.g-cruise { stroke: #4ade80; stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(74, 222, 128, .9)); }
+.lamps { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; background: var(--card2); border-radius: 12px; }
+.lamp { width: 50px; height: 42px; display: grid; place-items: center; position: relative; color: #283246; transition: color .08s, filter .08s; }
+.lamp svg { width: 38px; height: 32px; fill: currentColor; stroke: currentColor; }
+.lamp.on.turn { color: var(--ok); filter: drop-shadow(0 0 8px rgba(34, 197, 94, .9)); }
+.lamp.on.head { color: var(--blue); filter: drop-shadow(0 0 8px rgba(96, 165, 250, .9)); }
+.lamp.on.red { color: var(--danger); filter: drop-shadow(0 0 8px rgba(239, 68, 68, .9)); }
+.lamp .badge { position: absolute; right: 0; bottom: 0; font-size: 10px; font-weight: 800; padding: 0 4px; border-radius: 4px;
+  background: #1e293b; color: var(--dim); }
+.lamp .badge.on { background: var(--blue); color: #04101c; }
+.meter { position: relative; height: 12px; border-radius: 99px; background: linear-gradient(90deg, #fde68a 0%, #64748b 55%, #0f172a 100%); }
+.meter-fill { position: absolute; top: -4px; width: 4px; height: 20px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px #fff; transform: translateX(-2px); transition: left .2s; }
+.meter-mark { position: absolute; top: -3px; height: 18px; width: 2px; background: var(--danger); }
+.meter-mark.hyst { background: #94a3b8; opacity: .7; }
+.meter-text { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12.5px; color: var(--dim); }
+.meter-text b { color: var(--text); }
+.stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; text-align: center; }
+.stats div { background: var(--card2); border-radius: 10px; padding: 6px 2px; }
+.stats b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 11px; color: var(--dim); }
+.stats .bad b { color: #fca5a5; }
+
+/* ---- Dieu khien ---- */
+.controls { padding: 14px 16px; display: grid; gap: 12px; }
+.ctl-row { display: grid; grid-template-columns: 118px 1fr; align-items: center; gap: 10px; }
+.ctl-row > label { color: var(--dim); font-size: 12.5px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg .btn { min-width: 74px; }
+.note { color: var(--dim); font-size: 12px; margin-left: 4px; }
+.thr input { width: 90px; background: #0b111c; border: 1px solid #263449; border-radius: 9px; padding: 7px 10px; color: var(--text); font: inherit; }
+.sim { border: 1px dashed #3b4a63; border-radius: 12px; padding: 10px 12px; background: #0b111b; }
+.sim input[type=range] { width: 100%; accent-color: #f97316; }
+
+/* ---- Nhat ky ---- */
+.log { padding: 14px 16px; display: flex; flex-direction: column; min-height: 220px; }
+#log { flex: 1; overflow-y: auto; max-height: 300px; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; background: #0a0f18;
+  border-radius: 10px; padding: 8px 10px; }
+#log div { white-space: pre-wrap; word-break: break-word; }
+#log .t { color: #4b5b73; margin-right: 6px; }
+#log .reply { color: #dbeafe; } #log .dim { color: #64748b; } #log .err { color: #fca5a5; } #log .me { color: #7dd3fc; }
+#log .phone { color: #d8b4fe; font-weight: 600; }
+
+/* ---- Thong bao ---- */
+#toasts { position: fixed; top: 70px; right: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 10; max-width: 360px; }
+.toast { padding: 10px 14px; border-radius: 10px; background: #1e293b; border-left: 4px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45); animation: tin .25s ease-out; transition: opacity .4s, transform .4s; }
+.toast.ok { border-color: var(--ok); } .toast.warn { border-color: var(--warn); } .toast.danger { border-color: var(--danger); background: #2a1416; }
+.toast.phone { border-color: #c084fc; background: #22162f; font-size: 15px; font-weight: 600; }
+.toast.out { opacity: 0; transform: translateX(20px); }
+@keyframes tin { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
+
+/* ---- Soi goi tin UART ---- */
+.pk { grid-column: 1 / -1; padding: 14px 16px; }
+.pk-head { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.pk-head h2 { margin: 0; }
+.pk-legend { display: flex; gap: 6px; flex-wrap: wrap; font: 11.5px Consolas, "Cascadia Mono", monospace; }
+.pk-legend span { padding: 2px 7px; border-radius: 6px; background: #121a28; }
+.pk-tools { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#pkList { max-height: 280px; min-height: 90px; overflow-y: auto; background: #0a0f18; border-radius: 10px; padding: 6px;
+  font: 12px/1.65 Consolas, "Cascadia Mono", monospace; }
+.pkr { display: grid; grid-template-columns: 88px 100px minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; align-items: baseline;
+  padding: 1px 6px; border-radius: 5px; cursor: pointer; }
+.pkr:hover { background: #121b2b; }
+.pkr .tm { color: #4b5b73; }
+.pkr .dir.tx { color: #7dd3fc; } .pkr .dir.rx { color: #86efac; } .pkr .dir.to { color: #fb923c; }
+.pkr .by { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkr .info { display: flex; gap: 10px; min-width: 0; font-family: "Segoe UI", sans-serif; }
+.pkr .mean { color: #cbd5e1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pkr .res { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.res.ok { color: #4ade80; } .res.bad { color: #f87171; } .res.retry { color: #fbbf24; } .res.info { color: #94a3b8; } .res.to { color: #fb923c; }
+.pkr.bad { background: rgba(185, 28, 28, .16); } .pkr.retry { background: rgba(251, 191, 36, .09); } .pkr.to { background: rgba(249, 115, 22, .11); }
+.b-sof { color: #64748b; } .b-len { color: #22d3ee; } .b-seq { color: #c084fc; } .b-typ { color: #fbbf24; } .b-pl { color: #e2e8f0; } .b-crc { color: #4ade80; }
+.b-bad { background: #dc2626; color: #fff !important; border-radius: 3px; padding: 0 2px; }
+.pk-detail { margin: 2px 0 8px 104px; padding: 6px 12px; border-left: 2px solid #334155; color: #cbd5e1;
+  font: 12.5px/1.65 "Segoe UI", sans-serif; }
+.pk-detail b { font: 600 12px Consolas, "Cascadia Mono", monospace; color: #e2e8f0; margin-right: 6px; }
+.pk-detail .bad { color: #fca5a5; } .pk-detail .ok { color: #86efac; }
+.pk-empty { color: #64748b; padding: 8px; font-family: "Segoe UI", sans-serif; }
+
+@media (max-width: 960px) { main { grid-template-columns: minmax(0, 1fr); } .ctl-row { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 960px) {
+  .pkr { grid-template-columns: 92px minmax(0, 1fr); row-gap: 0; }
+  .pkr .tm { display: none; }
+  .pkr .info { grid-column: 2; }
+  .pk-detail { margin-left: 12px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">ECU</span>
+    <div>
+      <h1>Bảng đồng hồ xe</h1>
+      <p>Điện thoại / laptop ⇄ BLE ⇄ ESP32 "ECU-GW" ⇄ UART + giao thức tự làm ⇄ ECU Blue Pill</p>
+    </div>
+  </div>
+  <div class="conn">
+    <span id="phoneChip" class="chip phone hidden">📱 Điện thoại</span>
+    <span id="chip" class="chip">Chưa kết nối</span>
+    <button class="btn primary" id="btnBle">Kết nối Bluetooth</button>
+    <button class="btn" id="btnUsb">USB</button>
+    <button class="btn" id="btnDemo">Mô phỏng</button>
+    <button class="btn hidden" id="btnOff">Ngắt</button>
+  </div>
+</header>
+
+<main>
+  <section class="card scene">
+    <canvas id="road"></canvas>
+    <div id="banner" class="banner hidden"></div>
+    <div id="connect" class="overlay">
+      <div class="box">
+        <h3>Chưa kết nối ECU-GW</h3>
+        <ol>
+          <li><b>Điện thoại điều khiển, laptop làm màn hình:</b> cắm USB của ESP32 vào laptop, bấm <b>USB</b>.
+            Sau đó điện thoại mở nRF Connect, kết nối <b>ECU-GW</b> và gửi lệnh: màn hình đổi theo.</li>
+          <li><b>Chỉ dùng laptop:</b> ngắt nRF Connect trên điện thoại (ESP32 chỉ nhận 1 kết nối Bluetooth),
+            bấm <b>Kết nối Bluetooth</b>, chọn <b>ECU-GW</b>.</li>
+        </ol>
+        <div class="row">
+          <button class="btn primary" data-act="ble">Kết nối Bluetooth</button>
+          <button class="btn" data-act="usb">USB</button>
+          <button class="btn" data-act="demo">Mô phỏng (không cần phần cứng)</button>
+        </div>
+      </div>
+    </div>
+    <div id="fota" class="overlay hidden">
+      <div class="fota-box">
+        <div class="mem">
+          <div><div class="mem-h"><b>Ô A</b>bản xe đang chạy</div>
+            <div class="mem-t"><div class="mem-f" id="memAf"></div><div class="mem-v"><span id="memAv"></span><small id="memAn" class="num"></small></div></div>
+            <div class="mem-a">0x08004000</div></div>
+          <div class="mem-m" id="memM"></div>
+          <div><div class="mem-h"><b>Ô B</b>bản dự phòng</div>
+            <div class="mem-t"><div class="mem-f" id="memBf"></div><div class="mem-v"><span id="memBv"></span><small id="memBn"></small></div></div>
+            <div class="mem-a">0x08009C00</div></div>
+        </div>
+        <div class="fota-title" id="fotaTitle"></div>
+        <div class="fota-sub" id="fotaSub"></div>
+      </div>
+    </div>
+    <div id="bb" class="overlay hidden">
+      <div class="bb-box">
+        <div class="bb-head">
+          <div><div class="fota-title" id="bbTitle"></div><div class="fota-sub" id="bbSub"></div></div>
+          <button class="btn" id="bbClose" title="Phím Esc">Đóng</button>
+        </div>
+        <svg id="bbSvg" viewBox="0 0 700 292" role="img"></svg>
+        <div id="bbTip"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card cluster">
+    <div class="gauge-wrap">
+      <svg id="gauge" viewBox="0 0 300 270"></svg>
+      <div class="ver-badge">ECU <b id="ver">--</b></div>
+      <div class="cruise-badge hidden" id="cruiseBadge" title="Cruise control đang giữ tốc độ">CRUISE <b id="cruiseTxt">0</b> km/h</div>
+    </div>
+    <div class="lamps">
+      <div class="lamp turn" id="lampL" title="Xi nhan trái"><svg viewBox="0 0 40 40"><path d="M3 20 17 6v8h19v12H17v8z"/></svg></div>
+      <div class="lamp head" id="lampHead" title="Đèn pha">
+        <svg viewBox="0 0 48 40"><path d="M27 7c-8 0-13 6-13 13s5 13 13 13c4 0 6-3 6-13S31 7 27 7z"/><path d="M11 11 1 14M11 17 1 20M11 23 1 26M11 29 1 32" fill="none" stroke-width="3.2" stroke-linecap="round"/></svg>
+        <span class="badge" id="autoBadge">A</span>
+      </div>
+      <div class="lamp red" id="lampHaz" title="Khẩn cấp"><svg viewBox="0 0 40 40"><path d="M20 4 37 34H3z" fill="none" stroke-width="3.6" stroke-linejoin="round"/><path d="M20 15 28.5 30h-17z" fill="none" stroke-width="3" stroke-linejoin="round"/></svg></div>
+      <div class="lamp red" id="lampBrake" title="Đèn phanh"><svg viewBox="0 0 48 40"><circle cx="24" cy="20" r="11" fill="none" stroke-width="3.4"/><path d="M24 13v9" fill="none" stroke-width="3.6" stroke-linecap="round"/><circle cx="24" cy="27" r="2.2" stroke="none"/><path d="M9 8a18 18 0 0 0 0 24M39 8a18 18 0 0 1 0 24" fill="none" stroke-width="3.2" stroke-linecap="round"/></svg></div>
+      <div class="lamp turn" id="lampR" title="Xi nhan phải"><svg viewBox="0 0 40 40"><path d="M37 20 23 6v8H4v12h19v8z"/></svg></div>
+    </div>
+    <div>
+      <div class="meter"><div class="meter-mark hyst" id="hystMark"></div><div class="meter-mark" id="thrMark"></div><div class="meter-fill" id="lightFill"></div></div>
+      <div class="meter-text"><span>Quang trở <b id="lightTxt" class="num">—</b> · ngưỡng <b id="thrTxt" class="num">—</b></span><b id="skyTxt">—</b></div>
+    </div>
+    <div class="stats">
+      <div><b id="qSent">0</b><span>Gói gửi</span></div>
+      <div><b id="qRetry">0</b><span>Gửi lại</span></div>
+      <div><b id="qNack">0</b><span>NACK</span></div>
+      <div><b id="qTo">0</b><span>Timeout</span></div>
+      <div class="bad"><b id="qLost">0</b><span>Mất</span></div>
+    </div>
+  </section>
+
+  <section class="card controls">
+    <h2>Điều khiển</h2>
+    <div class="sim hidden" id="simPanel">
+      <div class="ctl-row"><label>Mô phỏng tốc độ</label><input type="range" id="simSpeed" min="0" max="119" value="0"></div>
+      <div class="ctl-row"><label>Mô phỏng quang trở</label><div class="seg"><button class="btn" id="simCover">Che quang trở</button><span class="note">thay cho biến trở và quang trở thật</span></div></div>
+    </div>
+    <div class="ctl-row"><label>Đèn pha</label>
+      <div class="seg">
+        <button class="btn" data-cmd="PHA TAT" data-head="0">Tắt</button>
+        <button class="btn" data-cmd="PHA TUDONG" data-head="2">Tự động</button>
+        <button class="btn" data-cmd="PHA BAT" data-head="1">Bật</button>
+      </div></div>
+    <div class="ctl-row"><label>Xi nhan</label>
+      <div class="seg">
+        <button class="btn" data-cmd="XINHAN TRAI" data-turn="1">◀ Trái</button>
+        <button class="btn danger" data-cmd="XINHAN KHANCAP" data-turn="3">⚠ Khẩn cấp</button>
+        <button class="btn" data-cmd="XINHAN PHAI" data-turn="2">Phải ▶</button>
+        <button class="btn" data-cmd="XINHAN TAT" data-turn="0">Tắt</button>
+      </div></div>
+    <div class="ctl-row"><label>Cập nhật firmware</label>
+      <div class="seg">
+        <button class="btn" data-cmd="NAP 1" data-ver="1" title="Đèn pha bật/tắt bằng lệnh, xi nhan sáng đứng, đèn phanh">v1 Cơ bản</button>
+        <button class="btn" data-cmd="NAP 2" data-ver="2" title="Thêm: đèn pha tự động, xi nhan nháy, phanh gấp, quá tốc độ">v2 An toàn</button>
+        <button class="btn" data-cmd="NAP 3" data-ver="3" title="Thêm: cruise control, cảnh báo, tự phanh, tự né, báo va chạm">v3 Trợ lái</button>
+        <span class="note">xe phải đứng yên · bản mới chạy ổn 3 giây mới được giữ</span>
+      </div></div>
+    <div class="ctl-row"><label>Thử cập nhật lỗi</label>
+      <div class="seg">
+        <button class="btn danger" data-cmd="NAP LOI" data-fw="1" title="Đảo 1 byte giữa file v3: bootloader thấy CRC32 sai, chép bản cũ về">File hỏng (CRC)</button>
+        <button class="btn danger" data-cmd="NAP TREO" data-fw="1" title="v4 có lỗi làm treo ECU: watchdog reset, bootloader chép bản cũ về">v4 bị treo</button>
+        <button class="btn danger" data-cmd="NAP NGAT" data-fw="1" title="Ngừng gửi ở giữa chừng: bootloader chờ 6 giây rồi chép bản cũ về">Mất kết nối giữa chừng</button>
+      </div></div>
+    <div class="ctl-row"><label>Đường truyền UART</label>
+      <div class="seg">
+        <button class="btn" data-cmd="LOI 0" data-loi="0">Bình thường</button>
+        <button class="btn danger" data-cmd="LOI 20" data-loi="20">Làm hỏng 20% gói</button>
+      </div></div>
+    <div class="ctl-row thr"><label>Ngưỡng trời tối</label>
+      <div class="seg"><input type="number" id="thrIn" min="400" max="4000" step="50" class="num"><button class="btn" id="thrSet">Đặt</button><span class="note">400 – 4000</span></div></div>
+    <div class="ctl-row thr"><label>Cruise control</label>
+      <div class="seg"><input type="number" id="cruiseIn" min="20" max="120" step="5" value="80" class="num"><button class="btn" id="cruiseSet">Giữ</button>
+        <button class="btn" data-cmd="CRUISE -">−5</button><button class="btn" data-cmd="CRUISE +">+5</button><button class="btn" data-cmd="CRUISE TAT">Tắt</button>
+        <span class="note">từ v3 · biến trở chỉ để chạy nhanh hơn</span></div></div>
+    <div class="ctl-row"><label>Hộp đen</label>
+      <div class="seg"><button class="btn" data-cmd="HOPDEN" title="ECU gửi về 5 giây cuối trước sự cố gần nhất, web vẽ thành đồ thị">Đọc hộp đen</button>
+        <span class="note" id="bbNote">từ v3 · ECU luôn nhớ 5 giây gần nhất</span></div></div>
+    <div class="ctl-row"><label>Lái thử</label>
+      <div class="seg"><button class="btn primary" id="gameBtn">Bắt đầu lái thử</button>
+        <button class="btn" id="mpuZero" title="Cầm MPU6050 ở tư thế đi thẳng, bấm, rồi nghiêng sang trái">Cân bằng</button><button class="btn" data-cmd="I2C" title="ESP32 đo từng dây MPU6050, kết quả hiện ở Nhật ký">Kiểm tra dây</button>
+        <span class="note" id="mpuTxt">chưa thấy MPU6050 · lái bằng phím ← →</span></div></div>
+    <div class="ctl-row"><label>Thả vật cản</label>
+      <div class="seg"><button class="btn" id="obsAuto" title="Vật cản tự hiện ra ngẫu nhiên">Ngẫu nhiên</button>
+        <button class="btn" data-obs="1" title="Phím 1. Làn bên trống: chậm thì phanh, nhanh thì né">Chắn 1 làn</button>
+        <button class="btn" data-obs="2" title="Phím 2. Không còn chỗ né: nhanh cũng phải phanh">Chắn cả 2 làn</button>
+        <button class="btn" data-obs="3" title="Phím 3. Người băng qua: xe phải phanh chờ">Người qua đường</button>
+        <span class="note">phím 1 2 3 · tự phanh, tự né cần v3</span></div></div>
+  </section>
+
+  <section class="card log">
+    <h2>Nhật ký</h2>
+    <div id="log"></div>
+  </section>
+
+  <section class="card pk">
+    <div class="pk-head">
+      <h2>Gói tin trên dây UART</h2>
+      <div class="pk-legend" title="Cấu trúc 1 gói: đầu gói, độ dài, số thứ tự, loại gói, dữ liệu, mã kiểm tra CRC16">
+        <span class="b-sof">A5 đầu gói</span><span class="b-len">LEN độ dài</span><span class="b-seq">SEQ số thứ tự</span><span class="b-typ">TYPE loại gói</span><span class="b-pl">dữ liệu</span><span class="b-crc">CRC16</span>
+      </div>
+      <div class="pk-tools">
+        <span class="note">ẩn gói hỏi trạng thái (4 lần/giây) và gói radar (10 lần/giây) · bấm 1 dòng để xem giải thích</span>
+        <button class="btn" id="pkPause">Tạm dừng</button>
+        <button class="btn" id="pkClear">Xóa</button>
+      </div>
+    </div>
+    <div id="pkList"></div>
+  </section>
+</main>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* Bang dong ho ECU-GW.
+ * Ket noi: Web Bluetooth (Nordic UART Service cua ESP32), USB (Web Serial) hoac mo phong.
+ * Gui "DASH 1" -> ESP32 tu hoi ECU 4 lan/giay va day 1 dong JSON:
+ *   {"v":phien ban,"s":km/h,"d":troi toi,"h":pha dang sang,"t":xi nhan,"l":quang tro,"m":che do pha,
+ *    "n":nguong,"b":phanh,"e":khan cap,"o":qua toc do,"c":cruise km/h (v3),"x":va cham (v3),"a":che do ADAS (v3),
+ *    "q":[gui,gui lai,nack,timeout,mat,%loi]}
+ * Co MPU6050: {"g":[ax,ay,az]} don vi 0,01 g, 20 lan/giay cho tro choi lai thu.
+ * Lai thu voi ECU v3: web gui "RADAR <m> <co>" 10 lan/giay, nhan {"r":[che do ADAS,km/h,m can de phanh,m can de ne]}.
+ * Khi nap firmware: {"p":phan tram,"f":"v3"}, xong thi {"p":-1}.  Cac dong khac la cau tra loi cua ESP32.
+ * Lenh HOPDEN: {"bb":"hex"} = [ly do][vat can cach m][so dong n][n x (km/h, bits)], 100 ms 1 dong, cu nhat truoc. */
+const $ = (s) => document.querySelector(s);
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';   // laptop ghi lenh vao day
+const NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';   // ESP32 notify ket qua
+
+const S = { v: null, s: 0, d: 0, h: 0, t: 0, l: 0, m: 0, n: 2400, b: 0, e: 0, o: 0, c: 0, x: 0, a: 0, q: [0, 0, 0, 0, 0, 0] };
+const fota = { p: -1, f: '', k: 0 };   // k: 0 dang nap, 1 chay thu ban moi, 2 dang quay ve ban cu
+let link = null;              // { kind: 'ble'|'usb'|'demo', send(cmd), close() }
+let lastRx = 0, lastDashReq = 0;
+
+/* ================= Nhat ky + thong bao ================= */
+function logLine(text, cls = 'reply') {
+  const box = $('#log');
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+  const el = document.createElement('div');
+  el.className = cls;
+  const t = document.createElement('span');
+  t.className = 't';
+  t.textContent = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  el.append(t, document.createTextNode(text));
+  box.appendChild(el);
+  while (box.childElementCount > 250) box.firstElementChild.remove();
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+function toast(msg, kind = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.classList.add('out'), 4200);
+  setTimeout(() => el.remove(), 4700);
+}
+const REASON_VI = {
+  'tai ve bi hong (CRC32 sai)': 'tải về bị hỏng (CRC32 sai)',
+  'nap do dang (mat ket noi)': 'nạp dở dang (mất kết nối)',
+  'bi treo (watchdog reset)': 'bị treo (watchdog reset)',
+  'khoi dong lai truoc khi tu xac nhan': 'khởi động lại trước khi tự xác nhận',
+  'bi hong (vd mat dien luc nap)': 'bị hỏng (mất điện lúc nạp)',
+};
+function toastFrom(msg) {
+  let m;
+  if ((m = msg.match(/PHANH GAP (\d+) -> (\d+)/))) toast(`Phanh gấp ${m[1]} → ${m[2]} km/h: ECU tự bật đèn khẩn cấp`, 'danger');
+  else if ((m = msg.match(/qua toc do \((\d+)/i))) toast(`Cảnh báo quá tốc độ: ${m[1]} km/h`, 'warn');
+  else if ((m = msg.match(/Tu choi cap nhat: xe dang chay (-?\d+)/))) toast(`Từ chối cập nhật: xe đang chạy ${m[1]} km/h`, 'warn');
+  else if ((m = msg.match(/TU QUAY VE BAN CU v(\d+): (?:ban moi v(\d+) |app )(.*)$/)))
+    toast(`ECU tự quay về v${m[1]}: ${m[2] ? 'bản mới v' + m[2] : 'app'} ${REASON_VI[m[3]] || m[3]}`, 'danger');
+  else if (/Bootloader TU CHOI/.test(msg)) toast('Bootloader từ chối: CRC32 sai, đang chép bản cũ về', 'danger');
+  else if ((m = msg.match(/Gia mat ket noi o (\d+)%/))) toast(`Giả mất kết nối ở ${m[1]}%: ECU phải tự xử lý`, 'warn');
+  else if ((m = msg.match(/Phien ban: (-?\d+) -> (\d+) OK/)))
+    toast(`Cập nhật thành công: v${m[1]} → v${m[2]}` + (/xac nhan/.test(msg) ? ' (chạy ổn 3 giây, đã xác nhận)' : ''), 'ok');
+  else if (/Troi toi: ECU tu BAT/.test(msg)) toast('Trời tối: ECU tự bật đèn pha', 'info');
+  else if (/Troi sang: ECU tu TAT/.test(msg)) toast('Trời sáng: ECU tự tắt đèn pha', 'info');
+  else if (/chua co che do TU DONG/.test(msg)) toast('ECU v1 chưa có đèn pha tự động: nạp v2 để có', 'warn');
+  else if ((m = msg.match(/Cruise: giu (\d+)/))) toast(`Cruise control: giữ ${m[1]} km/h`, 'ok');
+  else if (/Cruise: TAT/.test(msg)) toast('Cruise control tắt: xe giảm tốc dần', 'info');
+  else if (/Cruise dang tat/.test(msg)) toast('Cruise đang tắt: bấm Giữ để đặt tốc độ trước', 'warn');
+  else if ((m = msg.match(/ECU v(-?\d+) chua co (cruise control|canh bao va cham|hop den)/)))
+    toast(`ECU v${m[1]} chưa có ${{ 'cruise control': 'cruise control', 'canh bao va cham': 'cảnh báo va chạm', 'hop den': 'hộp đen' }[m[2]]}: nạp v3 để có`, 'warn');
+  else if ((m = msg.match(/^ADAS TU (PHANH|NE sang TRAI|NE sang PHAI): dang (\d+) km\/h, vat can cach (\d+)/)))
+    toast(`ECU ${{ PHANH: 'tự phanh', 'NE sang TRAI': 'tự né sang trái', 'NE sang PHAI': 'tự né sang phải' }[m[1]]}: đang ${m[2]} km/h, vật cản cách ${m[3]} m`,
+      m[1] === 'PHANH' ? 'danger' : 'info');
+  else if (/^VA CHAM: ECU/.test(msg)) toast('Va chạm: ECU bật đèn khẩn cấp + còi' + (/tat cruise/.test(msg) ? ', tắt cruise' : ''), 'danger');
+  else if (/khong tra loi/i.test(msg)) toast('ECU không trả lời: kiểm tra dây UART', 'danger');
+}
+
+/* ================= Nhan du lieu ================= */
+let rxBuf = '';
+function onText(chunk) {
+  rxBuf += chunk;
+  let i;
+  while ((i = rxBuf.indexOf('\n')) >= 0) {
+    const line = rxBuf.slice(0, i).replace(/\r$/, '');
+    rxBuf = rxBuf.slice(i + 1);
+    if (line.trim()) onLine(line);
+  }
+  if (rxBuf.length > 4000) rxBuf = '';
+}
+/* Laptop noi USB, dien thoai noi BLE: ESP32 in "[BLE] Lenh: PHA BAT" ra USB -> hien len man hinh */
+const PHONE_CMD = {
+  'PHA BAT': 'bật đèn pha', 'PHA TAT': 'tắt đèn pha', 'PHA TUDONG': 'đèn pha tự động', 'PHA TU DONG': 'đèn pha tự động',
+  'XINHAN TRAI': 'bật xi nhan trái', 'XINHAN PHAI': 'bật xi nhan phải', 'XINHAN KHANCAP': 'bật đèn khẩn cấp',
+  'XINHAN TAT': 'tắt xi nhan', 'TRANGTHAI': 'hỏi trạng thái xe', 'PHIENBAN': 'hỏi phiên bản firmware',
+  'THONGKE': 'xem thống kê gói tin', 'NAP LOI': 'thử cập nhật file hỏng', 'NAP TREO': 'thử cập nhật bản bị treo',
+  'NAP 4': 'thử cập nhật bản bị treo', 'NAP NGAT': 'thử mất kết nối khi đang cập nhật',
+  'HOPDEN': 'đọc hộp đen', 'HOP DEN': 'đọc hộp đen', 'VACHAM': 'báo va chạm', 'VA CHAM': 'báo va chạm', 'CRUISE TAT': 'tắt cruise control',
+  'CRUISE +': 'tăng tốc độ cruise thêm 5 km/h', 'CRUISE -': 'giảm tốc độ cruise 5 km/h',
+};
+function phoneCmdVi(c) {
+  let m;
+  if (PHONE_CMD[c]) return PHONE_CMD[c];
+  if ((m = c.match(/^NAP (\d)$/))) return 'cập nhật firmware lên v' + m[1];
+  if ((m = c.match(/^LOI (\d+)$/))) return +m[1] ? `làm hỏng ${m[1]}% gói tin` : 'tắt giả lỗi đường truyền';
+  if ((m = c.match(/^NGUONG (\d+)$/))) return 'đặt ngưỡng trời tối ' + m[1];
+  if ((m = c.match(/^CRUISE (\d+)$/))) return `bật cruise control ${m[1]} km/h`;
+  return '';
+}
+let phoneOn = false;
+function setPhone(on) {
+  if (on && !phoneOn) { logLine('📱 Điện thoại đã kết nối Bluetooth', 'phone'); toast('📱 Điện thoại đã kết nối Bluetooth', 'phone'); }
+  if (!on && phoneOn) logLine('📱 Điện thoại đã ngắt kết nối', 'dim');
+  phoneOn = on;
+  $('#phoneChip').classList.toggle('hidden', !on);
+}
+function onPhoneLine(text) {
+  const c = text.match(/^Lenh: (.*)$/);
+  if (c) {
+    setPhone(true);
+    const vi = phoneCmdVi(c[1]);
+    logLine('📱 ' + c[1] + (vi ? ' · ' + vi : ''), 'phone');
+    toast('📱 Điện thoại: ' + (vi ? vi[0].toUpperCase() + vi.slice(1) : c[1]), 'phone');
+  } else if (/da ket noi/.test(text)) setPhone(true);
+  else if (/Mat ket noi/.test(text)) setPhone(false);
+  else logLine('[BLE] ' + text, 'dim');
+}
+
+function onLine(line) {
+  if (line[0] === '{') {
+    try { onJson(JSON.parse(line)); } catch (e) { /* dong JSON loi: bo */ }
+    return;
+  }
+  const p = line.match(/^\[BLE\] (.*)$/);                  // chi co khi laptop noi USB
+  if (p) { onPhoneLine(p[1]); return; }
+  const m = line.match(/>> (.*)$/);                       // USB: "[GW ] >> cau tra loi"
+  const msg = m ? m[1] : (link && link.kind !== 'usb' ? line : null);
+  if (msg !== null) { logLine(msg, 'reply'); toastFrom(msg); memText(msg); bbText(msg); }
+  else logLine(line, 'dim');
+}
+function onJson(j) {
+  lastRx = performance.now();
+  if ('u' in j) { memSniff(j); onPacket(j); return; }
+  if ('bb' in j) { onBlackbox(j.bb); return; }             // hop den: 5 giay cuoi
+  if ('g' in j) { onMpu(j.g); return; }                    // MPU6050: gia toc 3 truc
+  if ('r' in j) { onRadar(j.r); return; }                  // ECU v3 tra loi goi radar
+  if ('p' in j) {
+    fota.p = j.p; fota.f = j.f || fota.f; fota.k = j.k || 0;
+    renderFota();
+    return;
+  }
+  setAdas(j.a || 0);
+  Object.assign(S, j);
+  renderStatus();
+}
+
+/* ================= Soi goi tin UART ================= */
+/* ESP32 in moi goi chay tren day: {"u":">" ESP32->ECU | "<" ECU->ESP32,"n":so byte,"h":"hex","r":lan gui lai,"z":byte bi lam hong}
+ * hoac {"u":"t","s":seq,"y":loai,"ms":ms} khi cho het gio. Goi dai chi co 14 byte dau + "-" + 2 byte CRC. */
+const TYPE_NAME = { 0x01: 'ACK', 0x02: 'NACK', 0x10: 'SET_LIGHT', 0x11: 'GET_STATUS', 0x12: 'GET_VERSION', 0x13: 'SET_PARAM',
+  0x14: 'CRUISE', 0x15: 'ALERT', 0x16: 'RADAR', 0x17: 'BLACKBOX',
+  0x20: 'ENTER_UPDATE', 0x30: 'BL_HELLO', 0x31: 'FW_START', 0x32: 'FW_DATA', 0x33: 'FW_END', 0x34: 'FW_ABORT', 0x40: 'EVENT' };
+const ERR_VI = { 1: 'CRC sai', 2: 'không biết loại gói', 3: 'xe đang chạy', 4: 'tham số sai', 5: 'lỗi ghi flash',
+  6: 'CRC32 cả file sai', 7: 'sai trạng thái', 8: 'file quá lớn' };
+const EV_VI = { 1: 'trời tối, tự bật đèn pha', 2: 'trời sáng, tự tắt đèn pha', 3: 'app khởi động', 4: 'phanh gấp',
+  5: 'quá tốc độ', 6: 'bản mới chạy ổn 3 giây, tự xác nhận', 7: 'vừa quay về bản cũ', 8: 'ADAS', 9: 'hộp đen đã giữ 5 giây cuối' };
+const ADAS_VI = ['đường trống, đi tiếp', 'cảnh báo', 'tự phanh', 'tự né sang trái', 'tự né sang phải'];
+const BB_VI = ['chưa có sự cố', 'va chạm', 'tự phanh', 'tự né'];
+const RB_VI = { 1: 'CRC32 sai', 2: 'nạp dở dang', 3: 'bị treo', 4: 'chưa tự xác nhận', 5: 'app hỏng' };
+const hex2 = (x) => x.toString(16).toUpperCase().padStart(2, '0');
+const hexN = (x, w) => x.toString(16).toUpperCase().padStart(w, '0');
+const le32 = (v) => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+const u32 = (p, i) => ((p[i] | 0) | (p[i + 1] | 0) << 8 | (p[i + 2] | 0) << 16 | (p[i + 3] | 0) << 24) >>> 0;
+
+function crc16(bytes) {                  // giong common/crc.c: CRC-16/CCITT, bat dau 0xFFFF, da thuc 0x1021
+  let c = 0xFFFF;
+  for (const x of bytes) {
+    c ^= x << 8;
+    for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+  }
+  return c;
+}
+function pkFrame(seq, type, payload = []) {   // giong proto_build: A5 LEN SEQ TYPE du lieu CRC (byte thap truoc)
+  const body = [payload.length, seq & 255, type, ...payload];
+  const c = crc16(body);
+  return [0xA5, ...body, c & 255, c >> 8];
+}
+function pkJson(dir, fr, r = 0, z = 0) {       // giong pk_tap cua ESP32 (dung cho che do mo phong)
+  const n = fr.length, hx = (a) => a.map(hex2).join('');
+  return { u: dir, n, h: n > 20 ? hx(fr.slice(0, 14)) + '-' + hx(fr.slice(n - 2)) : hx(fr), r, z };
+}
+function pkParse(h) {
+  const bytes = (s) => { const o = []; for (let i = 0; i + 1 < s.length; i += 2) o.push(parseInt(s.substr(i, 2), 16)); return o; };
+  const [a, tail] = h.split('-');
+  const b = bytes(a);
+  const crc = tail ? bytes(tail) : b.splice(b.length - 2, 2);
+  return { b, crc, cut: !!tail };          // b: A5 LEN SEQ TYPE + du lieu (goi dai thi thieu phan giua)
+}
+function pkMeaning(t, p, len, req) {       // p: du lieu, len: so byte du lieu that, req: loai goi ma ACK/NACK tra loi
+  const at = (i) => p[i] ?? 0;
+  const of = () => `gói SEQ 0x${hex2(at(0))}` + (req ? ` (${TYPE_NAME[req]})` : '');
+  switch (t) {
+    case 0x01: {
+      let s = 'đã nhận ' + of();
+      if (req === 0x11 && len >= 14) s += ` · ${at(1)} km/h · v${at(5)} · ${at(2) ? 'trời tối' : 'trời sáng'}` + (len >= 16 && at(14) ? ` · cruise ${at(14)} km/h` : '');
+      else if (req === 0x12 && len >= 3) s += at(2) ? ` · đang chạy v${at(2)}` : ' · đang ở bootloader';
+      else if (req === 0x14 && len >= 2) s += at(1) ? ` · đang giữ ${at(1)} km/h` : ' · cruise đã tắt';
+      else if (req === 0x17 && len >= 4) s += ` · hộp đen: ${at(3)} dòng (${BB_VI[at(1)] || at(1)})`;
+      else if (req === 0x15) s += ' · ECU bật đèn khẩn cấp + còi' + (at(1) ? ', tắt cruise' : '');
+      return s;
+    }
+    case 0x02: return `từ chối ${of()}: ${ERR_VI[at(1)] || 'lỗi ' + at(1)}`;
+    case 0x10: return at(0) === 0 ? 'đèn pha: ' + (['tắt', 'bật', 'tự động'][at(1)] ?? at(1))
+                                  : 'xi nhan: ' + (['tắt', 'trái', 'phải', 'khẩn cấp'][at(1)] ?? at(1));
+    case 0x11: return 'hỏi trạng thái xe';
+    case 0x12: return 'hỏi phiên bản firmware';
+    case 0x13: return at(0) === 1 ? `đặt ngưỡng trời tối = ${at(1) | at(2) << 8}` : `đặt tham số ${at(0)}`;
+    case 0x14: return 'cruise control: ' + (['tắt', `giữ ${at(1)} km/h`, 'tăng 5 km/h', 'giảm 5 km/h'][at(0)] ?? 'lệnh ' + at(0));
+    case 0x15: return at(0) === 1 ? 'báo va chạm (trò chơi lái thử)' : 'cảnh báo ' + at(0);
+    case 0x16: return at(0) === 255 ? 'radar: đường trống' : `radar: vật cản cách ${at(0)} m`;
+    case 0x17: return 'đọc hộp đen: 5 giây cuối trước sự cố';
+    case 0x20: return 'xin vào bootloader để cập nhật';
+    case 0x30: return `bootloader chào · app ${at(1) ? 'hợp lệ' : 'không hợp lệ'} · bản dự phòng ${at(2) ? 'v' + at(2) : 'không có'}`;
+    case 0x31: return `bắt đầu nạp v${at(8) | at(9) << 8} · ${u32(p, 0)} byte · CRC32 ${hexN(u32(p, 4), 8)}`;
+    case 0x32: return `firmware từ byte ${u32(p, 0)} · ${len - 4} byte`;
+    case 0x33: return 'hết file: bootloader kiểm CRC32 cả file';
+    case 0x34: return 'hủy nạp';
+    case 0x40: {
+      const e = at(0);
+      let s = 'ECU báo: ' + (EV_VI[e] || 'sự kiện ' + e);
+      if (e === 3 || e === 6) s += ' v' + at(1);
+      else if (e === 4) s += ` ${at(1)} → ${at(2)} km/h`;
+      else if (e === 5) s += ` ${at(1)} km/h`;
+      else if (e === 7) s += ` v${at(3)} (bản v${at(2)} ${RB_VI[at(1)] || 'lỗi'})`;
+      else if (e === 8) s += ` ${ADAS_VI[at(1)] || at(1)}` + (at(1) ? ` · đang ${at(2)} km/h, vật cản cách ${at(3)} m` : '');
+      else if (e === 9) s += ` (${BB_VI[at(1)] || at(1)})`;
+      return s;
+    }
+  }
+  return 'loại gói 0x' + hex2(t);
+}
+
+let pkPaused = false, pkSkipped = 0, pkWait;   // pkWait: SEQ ma ESP32 dang cho tra loi
+const pkReqType = {};                      // SEQ -> loai goi ESP32 vua gui, de ghi ACK/NACK dang tra loi gi
+function onPacket(j) {
+  if (pkPaused) { pkSkipped++; $('#pkPause').textContent = `Tiếp tục (+${pkSkipped})`; return; }
+  let f;
+  if (j.u === 't') f = { dir: 't', seq: j.s, type: j.y, ms: j.ms };
+  else {
+    const { b, crc, cut } = pkParse(j.h || '');
+    if (b.length < 4 || crc.length < 2) return;
+    f = { dir: j.u, n: j.n, b, crc, cut, retry: j.r || 0, flip: j.z || 0, pl: b.slice(4), len: (j.n || 0) - 6 };
+    const t = b[3];
+    if (f.dir === '>' && f.flip !== 2) {     // hong SEQ thi khong biet SEQ that; hong TYPE thi khong biet loai that
+      pkWait = b[2];
+      if (f.flip !== 3) pkReqType[b[2]] = t;
+    }
+    const reply = t === 0x01 || t === 0x02;
+    const req = reply ? pkReqType[f.pl[0]] : undefined;
+    const stray = reply && pkWait !== undefined && f.pl[0] !== pkWait;
+    f.mean = pkMeaning(t, f.pl, f.len, req) + (stray ? ' · không đúng SEQ đang chờ nên ESP32 bỏ qua' : '');
+  }
+  pkAppend(f);
+}
+function pkBytes(f) {                       // to mau tung truong, byte bi lam hong nen do
+  const frag = document.createDocumentFragment();
+  const add = (txt, cls) => { const s = document.createElement('span'); s.className = cls; s.textContent = txt; frag.append(s, ' '); };
+  const CLS = ['b-sof', 'b-len', 'b-seq', 'b-typ'];
+  f.b.forEach((x, i) => add(hex2(x), (CLS[i] || 'b-pl') + (f.flip && f.flip === i ? ' b-bad' : '')));
+  if (f.cut) add(`…+${f.n - f.b.length - 2}`, 'b-sof');
+  f.crc.forEach((x, k) => add(hex2(x), 'b-crc' + (f.flip && f.flip === f.n - 2 + k ? ' b-bad' : '')));
+  return frag;
+}
+function pkAppend(f) {
+  const box = $('#pkList');
+  box.querySelector('.pk-empty')?.remove();
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+  const span = (cls, text) => { const s = document.createElement('span'); s.className = cls; if (text != null) s.textContent = text; return s; };
+  const d = new Date();
+  const tm = d.toLocaleTimeString('vi-VN', { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  let dir, by, mean, res = '', rc = '', rowc = '';
+  if (f.dir === 't') {
+    dir = span('dir to', '⏱ hết giờ');
+    by = span('by b-sof', '(không có trả lời)');
+    mean = `chờ ${f.ms} ms không thấy ACK/NACK cho ${TYPE_NAME[f.type] || 'gói'} SEQ 0x${hex2(f.seq)}`;
+    res = '→ gửi lại'; rc = 'to'; rowc = 'to';
+  } else {
+    dir = span('dir ' + (f.dir === '>' ? 'tx' : 'rx'), f.dir === '>' ? 'ESP32 → ECU' : 'ECU → ESP32');
+    by = span('by');
+    by.append(pkBytes(f));
+    mean = f.mean;
+    const t = f.b[3];
+    if (f.dir === '>') {
+      const parts = [];
+      if (f.retry) { parts.push('↻ gửi lại lần ' + f.retry); rc = rowc = 'retry'; }
+      if (f.flip) { parts.push('⚡ hỏng 1 bit'); rc = rowc = 'bad'; }
+      res = parts.join(' · ');
+    } else if (t === 0x01) { res = '✔ ACK'; rc = 'ok'; }
+    else if (t === 0x02) { res = '✖ NACK'; rc = rowc = 'bad'; }
+    else { res = t === 0x40 ? 'sự kiện' : t === 0x30 ? 'bootloader' : ''; rc = 'info'; }
+  }
+  const row = document.createElement('div');
+  row.className = 'pkr ' + rowc;
+  const info = span('info');
+  const m = span('mean', mean);
+  m.title = mean;
+  info.append(m, span('res ' + rc, res));
+  row.append(span('tm', tm), dir, by, info);
+  row.onclick = () => {
+    const nx = row.nextElementSibling;
+    if (nx && nx.classList.contains('pk-detail')) nx.remove(); else row.after(pkDetail(f));
+  };
+  box.appendChild(row);
+  while (box.childElementCount > 400) box.firstElementChild.remove();
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+function pkDetail(f) {                      // bam vao 1 dong: giai thich tung truong, tinh lai CRC
+  const el = document.createElement('div');
+  el.className = 'pk-detail';
+  const line = (code, text, cls) => {
+    const d = document.createElement('div');
+    if (cls) d.className = cls;
+    if (code) { const b = document.createElement('b'); b.textContent = code; d.append(b); }
+    d.append(text);
+    el.appendChild(d);
+  };
+  if (f.dir === 't') {
+    line('', `ESP32 gửi ${TYPE_NAME[f.type] || 'gói'} SEQ 0x${hex2(f.seq)} rồi chờ ${f.ms} ms mà không có ACK/NACK đúng SEQ đó. ` +
+      'Thường do gói hỏng ở phần đầu (LEN hoặc SEQ sai) nên ECU bỏ gói, hoặc trả lời cho một SEQ khác. ESP32 gửi lại, giữ nguyên SEQ.');
+    return el;
+  }
+  const b = f.b, t = b[3];
+  line('A5', 'đầu gói: bên nhận dò byte này để biết một gói mới bắt đầu');
+  line('LEN = ' + b[1], 'số byte dữ liệu' + (f.flip === 1 ? ' (byte này bị lật nên sai)' : ''));
+  line('SEQ = 0x' + hex2(b[2]), 'số thứ tự. Gửi lại thì giữ nguyên SEQ; ECU thấy SEQ vừa làm rồi thì trả lại câu trả lời cũ, không làm lệnh lần 2');
+  line('TYPE = 0x' + hex2(t), (TYPE_NAME[t] || 'không rõ') + ': ' + f.mean);
+  line('dữ liệu = ' + (f.pl.length ? f.pl.map(hex2).join(' ') + (f.cut ? ' …' : '') : '(trống)'),
+       f.cut ? ` (chỉ hiện ${f.pl.length} byte đầu trong ${f.len} byte)` : ` (${f.len} byte)`);
+  const v = f.crc[0] | f.crc[1] << 8;
+  let chk = '', cc = '';
+  if (!f.cut) {
+    const c = crc16(b.slice(1));
+    if (c === v) { chk = `. Tính lại ra đúng 0x${hexN(c, 4)}: gói lành ✔`; cc = 'ok'; }
+    else { chk = `. Tính lại ra 0x${hexN(c, 4)}: KHÁC, gói hỏng ✖`; cc = 'bad'; }
+  }
+  line('CRC16 = 0x' + hexN(v, 4), 'tính trên LEN, SEQ, TYPE, dữ liệu (CRC-16/CCITT: bắt đầu 0xFFFF, đa thức 0x1021), gửi byte thấp trước' + chk, cc);
+  if (f.flip) line('⚡', `Giả lỗi đường truyền (LOI): byte thứ ${f.flip} bị lật 1 bit trước khi gửi. ECU tính lại CRC thấy khác nên trả NACK (hoặc im lặng nếu hỏng LEN), ESP32 gửi lại.`, 'bad');
+  if (f.retry) line('↻', `Lần gửi lại thứ ${f.retry}, vẫn SEQ 0x${hex2(b[2])} như lần trước.`);
+  return el;
+}
+function pkEmpty() {
+  $('#pkList').innerHTML = '<div class="pk-empty">Chưa có gói nào. Gửi một lệnh (vd bật đèn pha) để thấy gói chạy trên dây UART. ' +
+    'Bấm "Làm hỏng 20% gói" để thấy gói hỏng, NACK và gửi lại.</div>';
+}
+$('#pkPause').onclick = () => {
+  pkPaused = !pkPaused;
+  if (!pkPaused) pkSkipped = 0;
+  $('#pkPause').textContent = pkPaused ? 'Tiếp tục' : 'Tạm dừng';
+  $('#pkPause').classList.toggle('active', pkPaused);
+};
+$('#pkClear').onclick = pkEmpty;
+pkEmpty();
+
+/* ================= Gui lenh ================= */
+function send(cmd) {
+  if (!link) { toast('Chưa kết nối', 'warn'); return; }
+  logLine('» ' + cmd, 'me');
+  link.send(cmd);
+}
+function makeQueue(writeFn) {          // GATT/serial chi cho 1 lenh ghi mot luc
+  let chain = Promise.resolve();
+  return (cmd) => { chain = chain.then(() => writeFn(cmd)).catch((e) => logLine('Gửi lỗi: ' + e.message, 'err')); return chain; };
+}
+
+/* ================= Ket noi ================= */
+function setChip(text, cls) { const c = $('#chip'); c.textContent = text; c.className = 'chip ' + (cls || ''); }
+function setLink(l, label) {
+  link = l;
+  $('#connect').classList.toggle('hidden', !!l);
+  $('#btnOff').classList.toggle('hidden', !l);
+  $('#simPanel').classList.toggle('hidden', !(l && l.kind === 'demo'));
+  if (l) setChip(label, 'on'); else { setChip('Chưa kết nối'); setPhone(false); resetState(); }
+}
+function resetState() { S.v = null; fota.p = -1; memClose(); mem.bk = -1; $('#bb').classList.add('hidden'); renderStatus(); }
+async function disconnect() {
+  const l = link;
+  if (!l) return;
+  if (l.kind !== 'demo') { try { await l.send('DASH 0'); } catch (e) { /* bo qua */ } }
+  setLink(null);
+  try { await l.close(); } catch (e) { /* bo qua */ }
+  logLine('Đã ngắt kết nối', 'dim');
+}
+
+async function connectBle() {
+  if (!navigator.bluetooth) { toast('Trình duyệt này không có Web Bluetooth. Mở trang bằng Chrome hoặc Edge trên laptop.', 'danger'); return; }
+  await disconnect();
+  try {
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ name: 'ECU-GW' }, { services: [NUS] }], optionalServices: [NUS] });
+    setChip('Đang kết nối…', 'wait');
+    const server = await dev.gatt.connect();
+    const svc = await server.getPrimaryService(NUS);
+    const rx = await svc.getCharacteristic(NUS_RX);
+    const tx = await svc.getCharacteristic(NUS_TX);
+    const dec = new TextDecoder();
+    tx.addEventListener('characteristicvaluechanged', (e) => onText(dec.decode(e.target.value, { stream: true })));
+    await tx.startNotifications();
+    const enc = new TextEncoder();
+    const l = { kind: 'ble', send: makeQueue((c) => rx.writeValue(enc.encode(c))), close: () => dev.gatt.disconnect() };
+    dev.addEventListener('gattserverdisconnected', () => {
+      if (link === l) { setLink(null); toast('Mất kết nối Bluetooth', 'warn'); logLine('Mất kết nối Bluetooth', 'err'); }
+    });
+    setLink(l, 'Bluetooth · ' + (dev.name || 'ECU-GW'));
+    logLine('Đã kết nối Bluetooth ' + (dev.name || ''), 'dim');
+    lastDashReq = performance.now();
+    l.send('DASH 1');
+  } catch (e) {
+    if (e.name === 'NotFoundError') toast('Không thấy ECU-GW? Điện thoại đang kết nối thì laptop phải bấm USB: ESP32 chỉ nhận 1 máy Bluetooth.', 'warn');
+    else toast('Không kết nối được: ' + e.message, 'danger');
+    if (!link) setChip('Chưa kết nối');
+  }
+}
+
+async function connectUsb() {
+  if (!navigator.serial) { toast('Trình duyệt này không có Web Serial. Mở trang bằng Chrome hoặc Edge.', 'danger'); return; }
+  await disconnect();
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* bo qua */ }
+    const enc = new TextEncoder();
+    const dec = new TextDecoderStream();
+    const piped = port.readable.pipeTo(dec.writable).catch(() => {});
+    const reader = dec.readable.getReader();
+    let alive = true;
+    const l = {
+      kind: 'usb',
+      send: makeQueue(async (c) => { const w = port.writable.getWriter(); try { await w.write(enc.encode(c + '\n')); } finally { w.releaseLock(); } }),
+      close: async () => { alive = false; try { await reader.cancel(); } catch (e) { } await piped; try { await port.close(); } catch (e) { } },
+    };
+    setLink(l, 'USB · ESP32');
+    logLine('Đã mở cổng USB của ESP32', 'dim');
+    (async () => {
+      try { while (alive) { const { value, done } = await reader.read(); if (done) break; onText(value); } } catch (e) { /* rut cap */ }
+      if (link === l) { setLink(null); toast('Mất kết nối USB', 'warn'); }
+    })();
+    lastDashReq = performance.now();
+    setTimeout(() => { if (link === l) l.send('DASH 1'); }, 1500);   // mo cong co the lam ESP32 khoi dong lai
+  } catch (e) {
+    if (e.name !== 'NotFoundError') toast('Không mở được cổng USB: ' + e.message + ' Đóng Serial Monitor (Arduino IDE) hoặc chương trình khác đang mở cổng này rồi bấm lại.', 'danger');
+  }
+}
+
+/* ================= Mo phong (khong can phan cung) ================= */
+function startDemo() {
+  disconnect();
+  const sim = { v: 1, m: 0, t: 0, n: 2400, dark: false, cover: false, b: 0, e: 0, o: 0, hist: new Array(20).fill(0), hi: 0,
+    tBrake: 0, essMin: 0, tOver: 0, tDark: 0, busy: false, q: [0, 0, 0, 0, 0, 0], bk: 0, l: 1420,
+    c: 0, ramp: false, drive: 0, odd: false, crashT: -1e9, s: 0, ad: null };
+  const boot = (v) => Object.assign(sim, { v, t: 0, e: 0, o: 0, c: 0, ramp: false, crashT: -1e9, m: v >= 2 ? 2 : 0,   // app khoi dong lai
+    ad: { m: 0, d: 255, fl: 0, tR: -1e9, tM: 0 }, hist: sim.hist.fill(0),
+    bb: { rows: [], saved: null, adas: 0, tick: false, crash: false } });
+  boot(1);                                                // bat dau tu v1 nhu kich ban demo
+  const slider = $('#simSpeed');
+  slider.value = 0;
+  const say = (t) => onLine('>> ' + t);
+  const headOn = () => sim.m === 1 || (sim.m === 2 && sim.dark);
+
+  // Goi tin gia y nhu ESP32 that, de soi goi tin luc mo phong. LOI: lat 1 bit -> ECU tra NACK
+  // (hong LEN thi ECU bo goi, hong SEQ thi NACK sai SEQ) -> ESP32 het gio -> gui lai cung SEQ
+  let seq = Math.floor(Math.random() * 256), ecuSeq = 0;
+  const ev = (...p) => onJson(pkJson('<', pkFrame(ecuSeq++, 0x40, p)));           // ECU tu bao (EVENT)
+  const crashOn = () => sim.v >= 3 && performance.now() - sim.crashT < 4000;
+  const stBytes = (s) => [s, +sim.dark, +headOn(), sim.t, sim.v, sim.l >> 8, sim.l & 255, sim.m, sim.n >> 8, sim.n & 255, sim.b, sim.e, sim.o,
+    ...(sim.v >= 3 ? [sim.c, +crashOn(), sim.ad.m] : [])];
+  function xfer(type, payload = [], ack = [], nack = 0, tries = 5) {
+    const s = seq++ & 255;
+    for (let a = 0; a < tries; a++) {
+      const fr = pkFrame(s, type, payload);
+      let z = 0;
+      if (sim.q[5] > 0 && Math.random() * 100 < sim.q[5]) { z = 1 + Math.floor(Math.random() * (fr.length - 1)); fr[z] ^= 1 << Math.floor(Math.random() * 8); }
+      sim.q[0]++; if (a) sim.q[1]++;
+      onJson(pkJson('>', fr, a, z));
+      if (z === 1 || z === 2) {
+        if (z === 2) onJson(pkJson('<', pkFrame(fr[2], 0x02, [fr[2], 1])));
+        sim.q[3]++; onJson({ u: 't', s, y: type, ms: 500 }); continue;
+      }
+      if (z) { sim.q[2]++; onJson(pkJson('<', pkFrame(s, 0x02, [s, 1]))); continue; }
+      if (nack) { onJson(pkJson('<', pkFrame(s, 0x02, [s, nack]))); return false; }
+      onJson(pkJson('<', pkFrame(s, 0x01, [s, ...ack])));
+      return true;
+    }
+    sim.q[4]++;
+    return false;
+  }
+  // Giong stm32/app/adas.c: canh bao, tu phanh, tu ne
+  const brakeM = (v) => v * v / 216, steerM = (v) => v / 3.6;
+  function adasSim(now) {
+    const a = sim.ad, v = sim.s, old = a.m, gap = 3 + 0.3 * steerM(v);
+    if (now - a.tR >= 1000) { a.d = 255; a.fl = 0; }
+    if (a.m === 2) { if (a.d > brakeM(v) + gap + 12) a.m = 0; }              // giu phanh toi khi vat can di khoi
+    else if (!(a.m >= 3 && !(a.fl & 4) && now - a.tM < 1000)) {               // dang ne thi lam cho xong 1 giay
+      const dodge = v > 60 && (a.fl & 3) && a.d >= steerM(v);
+      const need = (dodge ? steerM(v) : brakeM(v)) + gap;
+      a.m = !v || (a.fl & 4) || a.d > need + steerM(v) ? 0 : a.d > need ? 1 : !dodge ? 2 : (a.fl & 1) ? 3 : 4;
+      a.tM = now;
+    }
+    if (a.m === old) return;
+    if (a.m) beepPc(a.m === 2 ? 4 : 2);
+    if (a.m === 1 || (a.m === 0 && old !== 2)) return;
+    ev(8, a.m, v, a.d);
+    say(a.m === 0 ? 'ADAS: duong trong, di tiep'
+      : `ADAS TU ${['PHANH', 'NE sang TRAI', 'NE sang PHAI'][a.m - 2]}: dang ${v} km/h, vat can cach ${a.d} m`);
+  }
+  // Giong blackbox_task cua ECU v3: 100 ms ghi 1 dong, giu 50 dong cuoi, co su co thi chup lai
+  const BB_WHY = ['chua co su co, 5 giay vua roi', 'va cham', 'tu phanh', 'tu ne'];
+  const bbData = (why) => [why, sim.ad.d, sim.bb.rows.length, ...sim.bb.rows.flat()];
+  function bbSim() {
+    const k = sim.bb, m = sim.ad.m, act = m >= 2 && !(m === 2 && sim.s === 0);
+    let why = k.adas && !act ? (k.adas === 2 ? 2 : 3) : 0;
+    k.adas = act ? m : 0;
+    if (crashOn()) why = k.crash ? 1 : 0;
+    k.crash = false;
+    k.tick = !k.tick;
+    if (k.tick || why) { k.rows.push([sim.s, m | (sim.b ? 8 : 0) | (sim.c ? 16 : 0)]); if (k.rows.length > 50) k.rows.shift(); }
+    if (!why) return;
+    k.saved = bbData(why);
+    ev(9, why);
+    say(`HOP DEN da giu 5 giay cuoi (${BB_WHY[why]}). Gui HOPDEN de xem`);
+  }
+  let t250 = 0;
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (sim.busy) return;
+    const pedal = sim.v > 0 ? +slider.value : 0;
+    let s = pedal;
+    if (sim.v >= 3) {                                   // giong drive_speed cua ECU v3
+      adasSim(now);
+      if (sim.ad.m === 2) { sim.odd = !sim.odd; sim.drive = Math.max(0, sim.drive - (sim.odd ? 2 : 1)); sim.ramp = true; }
+      else if (!sim.c && !sim.ramp) sim.drive = pedal;
+      else {                                            // cruise, hoac vua nha phanh: doi 1 km/h moi 50 ms
+        sim.drive += Math.sign(Math.max(sim.c, pedal) - sim.drive);
+        if (!sim.c && sim.drive === pedal) sim.ramp = false;
+      }
+      s = sim.drive;
+    }
+    sim.s = s;
+    const l = (sim.cover ? 3080 : 1420) + Math.round(Math.random() * 40);
+    sim.l = l;
+    const want = sim.dark ? l + 300 > sim.n : l > sim.n;
+    if (want === sim.dark) sim.tDark = now;
+    else if (now - sim.tDark >= 800) {
+      sim.dark = want;
+      if (sim.v >= 2 && sim.m === 2) { ev(want ? 1 : 2); say(want ? 'Troi toi: ECU tu BAT den pha' : 'Troi sang: ECU tu TAT den pha'); }
+    }
+    sim.hist[sim.hi] = s; sim.hi = (sim.hi + 1) % 20;
+    const ago8 = sim.hist[(sim.hi + 20 - 1 - 8) % 20];
+    if (ago8 >= s + 4) { sim.b = 1; sim.tBrake = now; } else if (s > 0 && now - sim.tBrake >= 600) sim.b = 0;
+    if (sim.v >= 2) {
+      const vmax = Math.max(...sim.hist);
+      if (!sim.e && vmax >= s + 40) { sim.e = 1; sim.essMin = s; ev(4, vmax, s); say(`PHANH GAP ${vmax} -> ${s} km/h: ECU tu bat den khan cap`); }
+      else if (sim.e) { if (s < sim.essMin) sim.essMin = s; else if (s >= sim.essMin + 10) { sim.e = 0; sim.hist.fill(s); } }
+      if (!sim.o && s > 100) { sim.o = 1; sim.tOver = now; ev(5, s); say(`Canh bao: qua toc do (${s} km/h)`); }
+      else if (sim.o && s + 5 < 100) sim.o = 0;
+    }
+    if (sim.v >= 3) bbSim();
+    if (now - t250 >= 250) {
+      t250 = now;
+      sim.q[0]++;
+      onJson(sim.v > 0
+        ? { v: sim.v, s, d: +sim.dark, h: +headOn(), t: sim.t, l, m: sim.m, n: sim.n, b: sim.b, e: sim.e, o: sim.o,
+            c: sim.v >= 3 ? sim.c : 0, x: +crashOn(), a: sim.v >= 3 ? sim.ad.m : 0, q: sim.q.slice() }
+        : { v: 0, s: 0, d: 0, h: 0, t: 0, l, m: 0, n: sim.n, b: 0, e: 0, o: 0, c: 0, x: 0, q: sim.q.slice() });
+    }
+  }, 50);
+
+  // Giong ESP32 + bootloader that: nap -> chay thu 3 giay -> xac nhan, hoac loi -> quay ve ban cu
+  const IMG = { 1: [3096, 0x7CC241CD], 2: [3420, 0x14CAB9C3], 3: [4840, 0x98636BF2], 4: [4852, 0xC62F8E81] };   // size, CRC32 that
+  function update(arg) {
+    const name = { 1: 'v1', 2: 'v2', 3: 'v3', 4: 'v4-treo', TREO: 'v4-treo', LOI: 'v3', NGAT: 'v3' }[arg];
+    if (!name) return;
+    const target = parseInt(name.slice(1), 10);
+    const s = sim.s;                                   // toc do xe (tinh ca cruise)
+    if (sim.v > 0 && s > 0) {                          // ECU tu choi (xe dang chay), ESP32 hoi toc do de bao
+      xfer(0x20, [], [], 3);
+      xfer(0x11, [], stBytes(s));
+      say(`Tu choi cap nhat: xe dang chay ${s} km/h`);
+      return;
+    }
+    const from = sim.v;
+    const wait = (ms) => new Promise((ok, no) => setTimeout(() => (sim.closed ? no(new Error('ngat')) : ok()), ms));
+    const back = async (k, code, reason) => {         // ban moi loi: bootloader chep ban cu ve, app cu bao lai
+      if (k.p !== undefined) onJson({ p: k.p, f: name, k: 2 });   // ban bi treo: ESP32 that cung chi biet khi ECU da quay ve
+      await wait(k.ms);
+      boot(from);
+      ev(3, from); ev(7, code, target, from);
+      say(`ECU TU QUAY VE BAN CU v${from}: ban moi v${target} ${reason}`);
+    };
+    sim.busy = true;
+    (async () => {
+      xfer(0x20);                                       // app ACK roi tu reset vao bootloader
+      await wait(350);
+      onJson(pkJson('<', pkFrame(ecuSeq++, 0x30, [2, 1, sim.bk])));   // BL_HELLO
+      say(`Bat dau nap ${name}...`);
+      onJson({ p: 0, f: name, k: 0 });
+      await wait(300);
+      const [size, crc] = IMG[target];
+      if (!xfer(0x31, [...le32(size), ...le32(crc), target, 0], [], 0, 5)) { say('FW_START that bai: timeout'); return; }
+      sim.bk = from;                                    // bootloader chep ban dang chay sang vung du phong
+      for (let off = 0; off < size; off += 128) {
+        const n = Math.min(128, size - off);
+        if (arg === 'NGAT' && off >= size / 2) {
+          const at = Math.round(off * 100 / size);
+          say(`Gia mat ket noi o ${at}%: ngung gui. Bootloader cho 6 giay roi tu quay ve ban cu...`);
+          await back({ p: at, ms: 7000 }, 2, 'nap do dang (mat ket noi)');
+          return;
+        }
+        const data = Array.from({ length: n }, (_, i) => ((off + i) * 37 + target) & 255);
+        if (!xfer(0x32, [...le32(off), ...data], [], 0, 8)) {
+          say('Gui 8 lan khong duoc: huy nap, ECU tu quay ve ban cu');
+          xfer(0x34);
+          await back({ p: Math.round(off * 100 / size), ms: 1500 }, 2, 'nap do dang (mat ket noi)');
+          return;
+        }
+        onJson({ p: Math.round((off + n) * 100 / size), f: name, k: 0 });
+        await wait(55);
+      }
+      if (arg === 'LOI') {
+        xfer(0x33, [], [], 6);                          // NACK IMAGE_CRC_FAIL
+        say('Bootloader TU CHOI: CRC32 sai -> chep lai ban cu...');
+        await back({ p: 100, ms: 1100 }, 1, 'tai ve bi hong (CRC32 sai)');
+        return;
+      }
+      xfer(0x33);
+      say(`Nap xong ${name}. ECU chay thu: phai chay on 3 giay moi giu lai...`);
+      onJson({ p: 100, f: name, k: 1 });
+      await wait(300);
+      ev(3, target);                                    // ban moi khoi dong
+      if (target === 4) {                               // v4 treo -> watchdog reset sau ~1 giay
+        await wait(1000);
+        await back({ ms: 1200 }, 3, 'bi treo (watchdog reset)');
+        return;
+      }
+      await wait(3000);
+      ev(6, target);                                    // chay on 3 giay, tu xac nhan
+      boot(target);
+      say(`Phien ban: ${from} -> ${target} OK (chay on 3 giay, da xac nhan)`);
+    })().catch(() => {}).finally(() => { if (!sim.closed) onJson({ p: -1, f: '', k: 0 }); sim.busy = false; });
+  }
+
+  const l = {
+    kind: 'demo',
+    send(cmd) {
+      const c = cmd.trim().toUpperCase();
+      if (c.startsWith('DASH')) return;
+      if (c.startsWith('NAP')) { update(c.slice(3).trim()); return; }
+      if (c.startsWith('LOI')) { sim.q[5] = Math.max(0, Math.min(50, parseInt(c.slice(3), 10) || 0)); say(`Gia loi: lam hong ${sim.q[5]}% goi gui di`); return; }
+      if (c.startsWith('RADAR')) {                     // web -> ESP32 -> ECU: goi radar, tra loi ngay quyet dinh ADAS
+        sim.q[0]++;
+        if (sim.v < 3 || sim.busy) return;
+        if (Math.random() * 100 < sim.q[5]) { sim.q[2]++; return; }    // hong goi: bo, khong gui lai
+        const [, d, fl] = c.split(' ').map(Number);
+        Object.assign(sim.ad, { d, fl, tR: performance.now() });
+        adasSim(performance.now());
+        onJson({ r: [sim.ad.m, sim.s, Math.floor(brakeM(sim.s)), Math.floor(steerM(sim.s))] });
+        return;
+      }
+      const fail = () => say('ECU khong tra loi (kiem tra day UART, GND)');
+      if (c === 'PHA BAT') { if (!xfer(0x10, [0, 1])) return fail(); sim.m = 1; say('Den pha: BAT'); }
+      else if (c === 'PHA TAT') { if (!xfer(0x10, [0, 0])) return fail(); sim.m = 0; say('Den pha: TAT'); }
+      else if (c === 'PHA TUDONG') {
+        if (sim.v < 2) { xfer(0x10, [0, 2], [], 4); say('ECU v1 chua co che do TU DONG (NAP 2 de co)'); }
+        else { if (!xfer(0x10, [0, 2])) return fail(); sim.m = 2; say('Den pha: TU DONG (toi thi tu bat)'); }
+      } else if (c.startsWith('XINHAN')) {
+        const map = { 'XINHAN TAT': 0, 'XINHAN TRAI': 1, 'XINHAN PHAI': 2, 'XINHAN KHANCAP': 3 };
+        if (c in map) {
+          if (!xfer(0x10, [1, map[c]])) return fail();
+          sim.t = map[c]; sim.e = 0; sim.crashT = -1e9; say('Xi nhan: ' + ['TAT', 'TRAI', 'PHAI', 'KHAN CAP (2 ben)'][sim.t]);
+        }
+      } else if (c.startsWith('NGUONG')) {
+        const v = parseInt(c.slice(6), 10);
+        if (v >= 400 && v <= 4000) {
+          if (!xfer(0x13, [1, v & 255, v >> 8])) return fail();
+          sim.n = v; say(`Nguong troi toi: ${v} (sang lai khi duoi ${v - 300})`);
+        } else say('Cu phap: NGUONG <400-4000>');
+      } else if (c.startsWith('CRUISE')) {            // giong ESP32 + ECU v3
+        const a = c.slice(6).trim();
+        let op = 1, v = 0;
+        if (a === 'TAT' || a === 'OFF' || a === '0') op = 0;
+        else if (a === '+') op = 2;
+        else if (a === '-') op = 3;
+        else { v = parseInt(a, 10); if (!(v >= 20 && v <= 120)) return say('Cu phap: CRUISE <20-120> | CRUISE + | CRUISE - | CRUISE TAT'); }
+        if (sim.v < 3) { xfer(0x14, [op, v], [], 2); xfer(0x12, [], [0, sim.v]); return say(`ECU v${sim.v} chua co cruise control (NAP 3 de co)`); }
+        if ((op === 2 || op === 3) && !sim.c) { xfer(0x14, [op, v], [], 7); return say('Cruise dang tat: go CRUISE <toc do> truoc'); }
+        const nc = op === 0 ? 0 : op === 1 ? v : Math.max(20, Math.min(120, sim.c + (op === 2 ? 5 : -5)));
+        if (!xfer(0x14, [op, v], [nc])) return fail();
+        if (op === 0 && sim.c) sim.ramp = true;
+        sim.c = nc;
+        say(nc ? `Cruise: giu ${nc} km/h (bien tro chi de chay nhanh hon)` : 'Cruise: TAT, xe giam toc dan');
+      } else if (c === 'HOPDEN' || c === 'HOP DEN') {
+        if (sim.v < 3) { xfer(0x17, [], [], 2); xfer(0x12, [], [0, sim.v]); return say(`ECU v${sim.v} chua co hop den (NAP 3 de co)`); }
+        const d = sim.bb.saved || bbData(0), n = d[2], t = [];
+        if (!xfer(0x17, [], d)) return fail();
+        if (!n) return say('Hop den chua co gi');
+        for (let q = Math.floor((n - 1) / 10); q >= 0; q--) t.push(`${q}s ${d[3 + 2 * (n - 1 - 10 * q)]}`);
+        say(`HOP DEN (${BB_WHY[d[0]]}), km/h tung giay: ${t.join(' | ')}`);
+        onJson({ bb: d.map(hex2).join('') });
+      } else if (c === 'I2C') say('I2C: mo phong khong co MPU6050, lai bang phim');
+      else if (c === 'VACHAM' || c === 'VA CHAM') {
+        if (sim.v < 3) { xfer(0x15, [1], [], 2); xfer(0x12, [], [0, sim.v]); return say(`ECU v${sim.v} chua co canh bao va cham (NAP 3 de co)`); }
+        const was = sim.c;
+        if (!xfer(0x15, [1], [was])) return fail();
+        if (sim.c) sim.ramp = true;
+        sim.c = 0; sim.crashT = performance.now(); sim.bb.crash = true;
+        say('VA CHAM: ECU bat den khan cap + coi' + (was ? ', tat cruise' : ''));
+      }
+    },
+    close() { sim.closed = true; clearInterval(timer); },
+  };
+  $('#simCover').onclick = () => { sim.cover = !sim.cover; $('#simCover').classList.toggle('active', sim.cover); };
+  $('#simCover').classList.remove('active');
+  setLink(l, 'Mô phỏng');
+  logLine('Chế độ mô phỏng, bắt đầu từ v1 như kịch bản demo: kéo thanh tốc độ, bấm "Che quang trở", bấm v2 / v3 để nạp', 'dim');
+}
+
+/* ================= Hien thi trang thai ================= */
+function renderStatus() {
+  const v = S.v;
+  $('#ver').textContent = v > 0 ? 'v' + v : (v === 0 ? 'BL' : '--');
+  for (const b of document.querySelectorAll('[data-head]')) b.classList.toggle('active', v > 0 && +b.dataset.head === S.m);
+  for (const b of document.querySelectorAll('[data-turn]')) b.classList.toggle('active', v > 0 && +b.dataset.turn === S.t);
+  for (const b of document.querySelectorAll('[data-ver]')) b.classList.toggle('active', +b.dataset.ver === v);
+  for (const b of document.querySelectorAll('[data-loi]')) b.classList.toggle('active', +b.dataset.loi === (S.q[5] > 0 ? 20 : 0));
+  const busy = fota.p >= 0;
+  for (const b of document.querySelectorAll('[data-ver],[data-fw]')) b.disabled = busy || !link;
+  $('#autoBadge').classList.toggle('on', S.m === 2 && v > 0);
+  $('#cruiseBadge').classList.toggle('hidden', !(v > 0 && S.c > 0));
+  $('#cruiseTxt').textContent = S.c;
+  $('#autoBadge').style.visibility = (v || 0) >= 2 ? 'visible' : 'hidden';
+  const pct = (x) => Math.max(0, Math.min(100, x / 4095 * 100)) + '%';
+  $('#lightFill').style.left = pct(S.l);
+  $('#thrMark').style.left = pct(S.n);
+  $('#hystMark').style.left = pct(S.n - 300);
+  $('#lightTxt').textContent = v > 0 ? S.l : '—';
+  $('#thrTxt').textContent = S.n;
+  $('#skyTxt').textContent = v > 0 ? (S.d ? '☾ Trời tối' : '☀ Trời sáng') : '—';
+  const ids = ['qSent', 'qRetry', 'qNack', 'qTo', 'qLost'];
+  ids.forEach((id, i) => { $('#' + id).textContent = S.q[i] || 0; });
+  if (document.activeElement !== $('#thrIn') && v > 0) $('#thrIn').value = S.n;
+}
+function renderFota() { memProgress(); renderStatus(); }
+
+/* ================= So do bo nho luc nap: o A, o B ================= */
+// Ban cu nao, ban moi nao, dang o buoc nao deu lay tu tin ESP32 gui len. Moi buoc hien it nhat ~1 giay cho kip nhin
+// (that thi chep 1 o chi mat nua giay), nen hinh di sau ECU khoang 1 den 4 giay (do tren mach that).
+const mem = { on: false, q: [], cur: null, t0: 0, old: 0, nw: '', bk: -1, was: -1, shown: 0 };   // bk: ban trong o B do BL_HELLO bao, -1 = chua biet
+const verName = (v) => (v > 0 ? 'v' + v : v === 0 ? 'trống' : '?');
+function memSniff(j) {                                     // BL_HELLO [bl][app hop le][ban du phong]: biet o B dang giu ban nao
+  if (j.u !== '<' || !j.h || j.h.slice(6, 8) !== '30') return;
+  mem.bk = pkParse(j.h).b[6] ?? 0;
+}
+const memPush = (id, x = {}) => mem.q.push({ id, ...x });
+const memLast = () => (mem.q.length ? mem.q[mem.q.length - 1] : mem.cur)?.id;
+function memProgress() {                                   // {"p":phan tram,"f":ten ban,"k":0 dang nap, 1 chay thu, 2 ban moi loi}
+  const p = fota.p, k = fota.k, end = ['giu', 've'].includes(memLast());
+  if (p < 0) { if (mem.on && !end) memClose(); return; }   // dung ngang, khong ro ket qua
+  if (k === 0 && (!mem.on || end || (p === 0 && memLast() !== 'cat'))) {   // bat dau 1 lan nap moi
+    Object.assign(mem, { on: true, q: [], cur: null, old: S.v ?? -1, was: mem.bk, nw: (fota.f || '').replace(/-.*/, '') || 'bản mới', shown: 0 });
+    $('#bb').classList.add('hidden');
+    memPush(p === 0 ? 'cat' : 'ghi');                      // mo trang giua chung thi vao thang buoc ghi
+  }
+  if (!mem.on) return;
+  if (k === 0 && p > 0 && memLast() === 'cat') memPush('ghi');
+  if (k === 1 && memLast() === 'ghi') memPush('thu');
+  if (k === 2 && !['hong', 've'].includes(memLast())) memPush('hong', { why: p < 100 ? 'cut' : 'khac', p });
+}
+function memText(msg) {                                    // ket qua cuoi: ESP32 noi bang chu
+  if (!mem.on) return;
+  let m;
+  if (/^Phien ban: .* OK/.test(msg)) memPush('giu');
+  else if (/^Bootloader TU CHOI/.test(msg)) memPush('hong', { why: 'crc', p: 100 });
+  else if ((m = msg.match(/TU QUAY VE BAN CU v(\d+): (?:ban moi v\d+|app) (.*)$/))) {
+    const why = [[/treo/, 'treo'], [/CRC/, 'crc'], [/mat dien/, 'dien'], [/do dang/, 'cut']].find(([r]) => r.test(m[2]))?.[1] || 'khac';
+    if (memLast() !== 'hong') memPush('hong', { why, p: why === 'dien' || why === 'cut' ? Math.max(0, fota.p) : 100 });
+    memPush('ve', { v: +m[1] });
+  } else if ((m = msg.match(/^ECU dang chay v(\d+)/)) && memLast() === 'hong') memPush('ve', { v: +m[1] });   // khong nghe thay EV_ROLLBACK, ESP32 hoi lai
+}
+function memClose() { mem.on = false; mem.cur = null; mem.q = []; $('#fota').classList.add('hidden'); }
+function memBox(o, ver, w, cls, note = '') {
+  $(`#mem${o}v`).textContent = ver; $(`#mem${o}n`).textContent = note;
+  const f = $(`#mem${o}f`);
+  f.className = 'mem-f ' + cls; f.style.width = (w * 100).toFixed(1) + '%';
+}
+function memTick(now, dt) {                                // moi khung hinh: buoc hien tai xong va da co buoc sau thi sang buoc sau
+  if (!mem.on) return;
+  const old = verName(mem.old), dup = mem.nw === old;      // dup: nap lai dung so ban dang chay (vd NAP LOI khi dang o v3)
+  const nwA = mem.nw + (dup ? ' mới' : ''), nw = dup ? `file ${nwA}` : mem.nw, Nw = nw[0] === 'f' ? 'F' + nw.slice(1) : nw;
+  if (!mem.cur) { mem.cur = mem.q.shift(); mem.t0 = now; $('#fota').classList.remove('hidden'); }
+  let c = mem.cur, t = (now - mem.t0) / 1000;
+  const goal = Math.max(0, Math.min(1, mem.q.find((x) => x.id === 'hong')?.p / 100 || (mem.q.length ? 1 : fota.p / 100)));
+  const same = mem.was > 0 && mem.was === mem.old, has = mem.old !== 0;   // same: o B da giu san dung ban dang chay
+  const done = { cat: t > (same || !has ? 1.2 : 1.7), ghi: mem.shown >= goal, thu: t > 1, hong: t > 1.6 }[c.id];
+  if (done && mem.q.length) { c = mem.cur = mem.q.shift(); mem.t0 = now; t = 0; }
+  let title = '', sub = '', arrow = '';
+  if (c.id === 'cat') {
+    const w = Math.max(0, Math.min(1, (t - 0.5) / 0.9)), copy = has && !same;   // nua giay dau: cho thay o B dang giu gi
+    memBox('A', old, has ? 1 : 0, 'run');
+    if (copy && w > 0) memBox('B', old, w, 'bak'); else memBox('B', verName(mem.was), mem.was > 0 ? 1 : 0, 'bak');
+    arrow = copy ? '➜' : '';
+    title = same ? `1. Ô B đã giữ sẵn ${old}` : has ? `1. Cất ${old} sang ô B` : '1. Ô A trống, chưa có bản cũ để cất';
+    sub = !has ? '' : same ? 'Bootloader so thấy giống bản đang chạy nên khỏi chép lại' : 'Bootloader chép bản đang chạy sang ô dự phòng trước khi đụng tới ô A';
+  } else if (c.id === 'ghi') {
+    mem.shown = Math.min(Math.max(goal, mem.shown), mem.shown + dt / 1.4);   // khong chay nhanh hon 1,4 giay cho ca file
+    memBox('A', nwA, mem.shown, 'new', Math.round(mem.shown * 100) + '%');
+    memBox('B', has ? old : verName(mem.was), has || mem.was > 0 ? 1 : 0, 'bak');
+    title = `2. Ghi ${nw} vào ô A`; sub = 'Từng gói 128 byte qua dây UART, gói hỏng thì gửi lại';
+  } else if (c.id === 'thu') {
+    memBox('A', nwA, 1, 'new', 'chạy thử');
+    title = `3. Chạy thử ${nw}`; sub = 'Phải chạy ổn 3 giây mới được giữ. Bị treo thì watchdog khởi động lại ECU';
+  } else if (c.id === 'giu') {
+    memBox('A', mem.nw, 1, 'run');
+    title = `4. ${Nw} chạy ổn, giữ lại`; sub = has ? `Ô B vẫn còn ${old} để phòng` : '';
+  } else if (c.id === 'hong') {
+    memBox('A', nwA, c.p / 100, 'bad', { cut: 'dở dang', dien: 'dở dang', crc: 'hỏng', treo: 'bị treo' }[c.why] || 'lỗi');
+    memBox('B', has ? old : verName(mem.was), has || mem.was > 0 ? 1 : 0, 'bak');
+    title = { cut: `Mất kết nối, ${nw} chỉ ghi được ${c.p}%`, dien: `Mất điện, ${nw} chỉ ghi được ${c.p}%`, crc: `${Nw} bị hỏng: CRC32 cả file sai`, treo: `${Nw} bị treo` }[c.why] || `${Nw} không chạy được`;
+    sub = { cut: 'Bootloader chờ 6 giây không thấy gói nào thì tự xử lý', dien: 'Có điện lại, bootloader thấy ô A hỏng nên không cho chạy', crc: 'Bootloader không cho chạy', treo: 'Watchdog khởi động lại ECU, bootloader thấy bản mới chưa tự xác nhận' }[c.why] || '';
+  } else if (c.id === 've') {
+    memBox('A', verName(c.v), Math.min(1, t / 1.1), 'run');
+    memBox('B', verName(c.v), 1, 'bak');
+    arrow = t < 1.3 ? '⬅' : '';
+    title = t < 1.3 ? `Chép ${verName(c.v)}${dup ? ' cũ' : ''} từ ô B về ô A` : `Xe chạy lại ${verName(c.v)}`; sub = 'Bootloader tự làm, không cần ai sửa';
+  }
+  $('#fotaTitle').textContent = title; $('#fotaSub').textContent = sub; $('#memM').textContent = arrow;
+  if ((c.id === 'giu' && t > 3) || (c.id === 've' && t > 4.5)) memClose();
+}
+$('#fota').onclick = () => { if (fota.p < 0) memClose(); };   // nap xong roi thi bam de tat som
+
+/* ================= Hop den: ve 5 giay cuoi ================= */
+const vn1 = (x) => x.toFixed(1).replace('.', ',');
+const BB_MODE = ['', 'cảnh báo', 'tự phanh', 'tự né trái', 'tự né phải'];
+const BB_FILL = ['', '#b45309', '#b91c1c', '#0369a1', '#0369a1'];
+let bbRows = [], bbGeo = null;
+function onBlackbox(hex) {
+  const b = []; for (let i = 0; i + 1 < hex.length; i += 2) b.push(parseInt(hex.substr(i, 2), 16));
+  const [why, dist, n] = b;
+  if (!(n > 1) || b.length < 3 + 2 * n) return;
+  bbRows = Array.from({ length: n }, (_, k) => ({ t: (k - n + 1) / 10, v: b[3 + 2 * k], m: b[4 + 2 * k] & 7, lamp: !!(b[4 + 2 * k] & 8), cruise: !!(b[4 + 2 * k] & 16) }));
+  drawBlackbox(why, dist);
+  $('#bb').classList.remove('hidden');
+}
+function drawBlackbox(why, dist) {
+  const R = bbRows, n = R.length, last = R[n - 1];
+  const L = 92, X1 = 656, T = 24, B = 176, X = (t) => X1 + t / 5 * (X1 - L);
+  const top = Math.max(40, Math.ceil((Math.max(...R.map((r) => r.v)) + 4) / 20) * 20), Y = (v) => B - v / top * (B - T);
+  const early = why === 2 && last.v > 0;                   // vat can di khoi truoc khi xe dung: ECU nha phanh som
+  const END = early ? 'nhả phanh' : ['bây giờ', 'va chạm', 'dừng hẳn', 'né xong'][why] || '';
+  let h = '';
+  for (let v = 0; v <= top; v += 20) h += `<line class="${v ? 'bb-grid' : 'bb-axis'}" x1="${L}" x2="${X1}" y1="${Y(v)}" y2="${Y(v)}"/><text class="bb-t" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
+  h += `<text class="bb-t" x="${L - 8}" y="${T - 11}" text-anchor="end">km/h</text>`;
+  for (let s = 0; s <= 5; s++) h += `<text class="bb-t" x="${X(-s)}" y="${B + 100}" text-anchor="${s ? 'middle' : 'end'}">${s ? s + ' giây trước' : END}</text>`;
+  // 2 dai trang thai duoi do thi: ADAS lam gi, den phanh sang luc nao
+  const strip = (y, name, key, text, fill) => {
+    h += `<text class="bb-t" x="${L - 8}" y="${y + 16}" text-anchor="end">${name}</text><rect class="bb-track" x="${X(R[0].t - 0.1)}" y="${y}" width="${X(0) - X(R[0].t - 0.1)}" height="24" rx="4"/>`;
+    for (let i = 0; i < n;) {
+      let j = i; while (j + 1 < n && key(R[j + 1]) === key(R[i])) j++;
+      const k = key(R[i]), x0 = X(R[i].t - 0.1), w = X(R[j].t) - x0;
+      if (k) h += `<rect x="${x0 + 1}" y="${y}" width="${Math.max(2, w - 2)}" height="24" rx="4" fill="${fill(k)}"/>` +
+        (w > text(k).length * 7 + 8 ? `<text x="${x0 + w / 2}" y="${y + 16.5}" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">${text(k)}</text>` : '');
+      i = j + 1;
+    }
+  };
+  strip(B + 18, 'ADAS', (r) => r.m, (k) => BB_MODE[k] || '', (k) => BB_FILL[k] || '#334155');
+  strip(B + 50, 'Đèn phanh', (r) => +r.lamp, () => 'sáng', () => '#b91c1c');
+  h += `<line class="bb-now" x1="${X(0)}" x2="${X(0)}" y1="${T - 6}" y2="${B + 74}"/>`;
+  h += `<path class="bb-line" d="${R.map((r, i) => (i ? 'L' : 'M') + X(r.t).toFixed(1) + ' ' + Y(r.v).toFixed(1)).join('')}"/>`;
+  h += `<circle cx="${X(0)}" cy="${Y(last.v)}" r="5" fill="#38bdf8"/>`;
+  h += `<text class="bb-v" x="${X(R[0].t) + 4}" y="${Y(R[0].v) - 9}">${R[0].v}</text>`;
+  h += `<text class="bb-v" x="${X(0) + 11}" y="${Y(last.v) + 5}">${last.v}</text>`;
+  h += `<g id="bbHover" style="display:none"><line class="bb-cross" y1="${T - 6}" y2="${B + 74}"/><circle r="5" fill="#f8fafc"/></g>`;
+  $('#bbSvg').innerHTML = h;
+  bbGeo = { L, X1, X, Y };
+  // Cau tom tat: dem dong nao canh bao, dong nao can thiep (moi dong 0,1 giay)
+  const sec = (f) => R.filter(f).length / 10, act = R.find((r) => r.m > 0), v0 = (act || R[0]).v;
+  const warn = sec((r) => r.m === 1), brk = sec((r) => r.m === 2 && r.v > 0), dg = sec((r) => r.m >= 3), away = dist < 255 ? `, cách vật cản ${dist} m` : '';
+  const W0 = warn ? `cảnh báo ${vn1(warn)} giây rồi ` : '';
+  $('#bbTitle').textContent = 'Hộp đen: ' + (early ? '5 giây trước khi nhả phanh' : ['5 giây vừa rồi', '5 giây trước khi va chạm', '5 giây trước khi dừng hẳn', '5 giây quanh lúc tự né'][why] || '5 giây cuối');
+  $('#bbSub').textContent = early ? `Đang chạy ${v0} km/h: ECU ${W0}tự phanh ${vn1(brk)} giây. Vật cản đi khỏi nên nhả phanh ở ${last.v} km/h`
+    : why === 2 ? `Đang chạy ${v0} km/h: ECU ${W0}tự phanh ${vn1(brk)} giây. Dừng hẳn${away}`
+    : why === 3 ? `Đang chạy ${v0} km/h: ECU ${W0}tự né ${vn1(dg)} giây, lúc xong còn ${last.v} km/h`
+    : why === 1 ? `Đụng lúc ${last.v} km/h. ` + (brk ? `ECU đã tự phanh ${vn1(brk)} giây` : dg ? `ECU đang tự né` : 'ECU không can thiệp') + (R.slice(-10).some((r) => r.lamp) ? ', đèn phanh có sáng' : ', không ai phanh')
+    : 'Chưa có sự cố nào, đây là đoạn hộp đen đang ghi';
+  $('#bbSvg').setAttribute('aria-label', $('#bbTitle').textContent + '. ' + $('#bbSub').textContent);
+  bbTip(null);
+}
+function bbTip(r) {
+  const g0 = $('#bbHover');
+  if (g0) g0.style.display = r ? '' : 'none';
+  if (!r) { $('#bbTip').textContent = 'Rê chuột vào đồ thị để xem từng dòng (0,1 giây một dòng, tất cả ' + bbRows.length + ' dòng)'; return; }
+  g0.firstChild.setAttribute('x1', bbGeo.X(r.t)); g0.firstChild.setAttribute('x2', bbGeo.X(r.t));
+  g0.lastChild.setAttribute('cx', bbGeo.X(r.t)); g0.lastChild.setAttribute('cy', bbGeo.Y(r.v));
+  $('#bbTip').textContent = (r.t ? vn1(-r.t) + ' giây trước' : 'Dòng cuối') + ` · ${r.v} km/h` + (r.m ? ' · ' + BB_MODE[r.m] : '') + (r.lamp ? ' · đèn phanh sáng' : '') + (r.cruise ? ' · cruise đang bật' : '');
+}
+$('#bbSvg').addEventListener('pointermove', (e) => {
+  if (!bbGeo || !bbRows.length) return;
+  const x = new DOMPoint(e.clientX, e.clientY).matrixTransform($('#bbSvg').getScreenCTM().inverse()).x;   // toa do trong hinh, ke ca khi hinh bi co
+  const t = (x - bbGeo.X1) / (bbGeo.X1 - bbGeo.L) * 5;
+  bbTip(x < bbGeo.L - 6 ? null : bbRows.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)));
+});
+$('#bbSvg').addEventListener('pointerleave', () => bbTip(null));
+$('#bbClose').onclick = () => $('#bb').classList.add('hidden');
+function bbText(msg) {                                     // ECU vua chup: nhac o nut Doc hop den
+  const m = msg.match(/^HOP DEN da giu 5 giay cuoi \((.*?)\)/);
+  if (m) $('#bbNote').textContent = 'đang giữ 5 giây cuối: ' + ({ 'va cham': 'va chạm', 'tu phanh': 'tự phanh', 'tu ne': 'tự né' }[m[1]] || m[1])
+    + ' lúc ' + new Date().toLocaleTimeString('vi-VN', { hour12: false });
+}
+
+function renderBanner(now) {
+  const el = $('#banner');
+  let text = '', cls = '';
+  if (!link) text = '';
+  else if (fota.p >= 0 || mem.on) text = '';
+  else if (S.v === null) { text = 'Đang chờ dữ liệu từ ESP32…'; }
+  else if (S.v === -1) { text = 'ECU không trả lời: kiểm tra dây UART và GND'; cls = 'danger'; }
+  else if (S.v === 0) { text = 'ECU đang ở bootloader: chưa có app hợp lệ, hãy nạp lại'; cls = 'warn'; }
+  else if (S.x) { text = '💥 VA CHẠM: ECU bật đèn khẩn cấp + còi'; cls = 'danger'; }
+  else if (S.a === 2) { text = '🛑 TỰ PHANH' + (adas.d < 255 ? `: vật cản cách ${adas.d} m` : ''); cls = 'danger'; }
+  else if (now - adas.dodgeT < 2000) { text = adas.dir < 0 ? '⬅ TỰ NÉ SANG TRÁI' : 'TỰ NÉ SANG PHẢI ➡'; cls = 'info'; }
+  else if (S.e) { text = '⚠ PHANH GẤP: đèn khẩn cấp tự bật'; cls = 'danger'; }
+  else if (S.a === 1) { text = `⚠ Vật cản phía trước: ${adas.d} m`; cls = 'warn'; }
+  else if (S.o) { text = 'QUÁ TỐC ĐỘ: giảm tốc!'; cls = 'danger'; }
+  el.textContent = text;
+  el.className = 'banner ' + cls + (text ? '' : ' hidden');
+}
+
+/* ================= Dong ho toc do (SVG) ================= */
+const GC = 150, GR = 118;
+const gAng = (v) => 135 + 270 * Math.max(0, Math.min(120, v)) / 120;
+const gPt = (r, a) => [GC + r * Math.cos(a * Math.PI / 180), GC + r * Math.sin(a * Math.PI / 180)];
+function gArc(v0, v1) {
+  const a0 = gAng(v0), a1 = gAng(v1);
+  const [x0, y0] = gPt(GR, a0), [x1, y1] = gPt(GR, a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${GR} ${GR} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+function buildGauge() {
+  let h = '<defs><linearGradient id="gArc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22d3ee"/><stop offset=".7" stop-color="#818cf8"/><stop offset="1" stop-color="#f43f5e"/></linearGradient></defs>';
+  h += `<path class="g-track" d="${gArc(0, 120)}"/><path class="g-red" d="${gArc(100, 120)}"/><path id="gVal" class="g-val" d=""/><line id="gCruise" class="g-cruise" x1="0" y1="0" x2="0" y2="0" style="display:none"/>`;
+  for (let v = 0; v <= 120; v += 5) {
+    const a = gAng(v), major = v % 20 === 0;
+    const [x0, y0] = gPt(GR - 10, a), [x1, y1] = gPt(GR - (major ? 24 : v % 10 === 0 ? 19 : 15), a);
+    h += `<line class="g-tick${major ? ' major' : ''}" x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}"/>`;
+    if (major) { const [lx, ly] = gPt(GR - 40, a); h += `<text class="g-lbl" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}">${v}</text>`; }
+  }
+  h += `<g id="gNeedle"><polygon class="g-needle" points="${GC},${GC - 4.5} ${GC + GR - 18},${GC} ${GC},${GC + 4.5}"/></g><circle class="g-hub" cx="${GC}" cy="${GC}" r="9"/>`;
+  h += `<text id="gSpeed" class="g-speed" x="${GC}" y="${GC + 72}">0</text><text class="g-unit" x="${GC}" y="${GC + 94}">KM/H</text>`;
+  $('#gauge').innerHTML = h;
+}
+function drawGauge(v) {
+  $('#gNeedle').setAttribute('transform', `rotate(${gAng(v).toFixed(2)} ${GC} ${GC})`);
+  $('#gVal').setAttribute('d', v > 0.3 ? gArc(0, v) : '');
+  const sp = $('#gSpeed');
+  sp.textContent = Math.round(v);
+  sp.classList.toggle('over', !!S.o);
+  const cm = $('#gCruise');                              // vach xanh: toc do cruise dang giu
+  if (S.v > 0 && S.c > 0) {
+    const a = gAng(S.c), [x0, y0] = gPt(GR + 9, a), [x1, y1] = gPt(GR - 11, a);
+    cm.setAttribute('x1', x0.toFixed(1)); cm.setAttribute('y1', y0.toFixed(1));
+    cm.setAttribute('x2', x1.toFixed(1)); cm.setAttribute('y2', y1.toFixed(1));
+    cm.style.display = '';
+  } else cm.style.display = 'none';
+}
+
+/* ================= Den bao ================= */
+function blinkOn(now) {
+  if (S.e || S.x || S.a >= 2) return Math.floor(now / 125) % 2 === 0;   // ECU tu bat (phanh gap, va cham, ADAS): 4 Hz
+  if ((S.v || 0) >= 2) return Math.floor(now / 500) % 2 === 0;
+  return true;                                          // v1: xi nhan sang dung
+}
+function lampState(now) {
+  const ok = S.v > 0;
+  const blink = blinkOn(now);
+  const alarm = S.e || S.x || S.a === 2;
+  const turn = alarm ? 3 : S.a === 3 ? 1 : S.a === 4 ? 2 : S.t;   // tu ne: xi nhan theo huong ne
+  return {
+    L: ok && (turn === 1 || turn === 3) && blink,
+    R: ok && (turn === 2 || turn === 3) && blink,
+    haz: ok && turn === 3 && blink,
+    brake: ok && (alarm ? blink : !!S.b),
+    head: ok && !!S.h,
+  };
+}
+function drawLamps(ls) {
+  $('#lampL').classList.toggle('on', ls.L);
+  $('#lampR').classList.toggle('on', ls.R);
+  $('#lampHaz').classList.toggle('on', ls.haz);
+  $('#lampBrake').classList.toggle('on', ls.brake);
+  $('#lampHead').classList.toggle('on', ls.head);
+}
+
+/* ================= Canh duong (canvas) ================= */
+const cv = $('#road'), g = cv.getContext('2d');
+let W = 0, H = 0;
+function fit() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(fit).observe(cv);
+
+const STARS = Array.from({ length: 110 }, () => [Math.random(), Math.random(), Math.random()]);
+const PEAKS = [0, .45, .08, .7, .17, .35, .27, .85, .38, .4, .5, .62, .6, .3, .72, .9, .83, .5, .93, .7, 1, .4];
+const lerp = (a, b, k) => a + (b - a) * k;
+const mod = (a, n) => ((a % n) + n) % n;
+function mix(c1, c2, k) {
+  const a = parseInt(c1.slice(1), 16), b = parseInt(c2.slice(1), 16);
+  return `rgb(${Math.round(lerp(a >> 16, b >> 16, k))},${Math.round(lerp((a >> 8) & 255, (b >> 8) & 255, k))},${Math.round(lerp(a & 255, b & 255, k))})`;
+}
+function rr(x, y, w, h, r) { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h); }
+function lamp(x, y, w, h, color, glow) {
+  g.save();
+  if (glow) { g.shadowColor = color; g.shadowBlur = glow; }
+  g.fillStyle = color; rr(x, y, w, h, Math.min(w, h) * 0.35); g.fill();
+  g.restore();
+}
+function glowSpot(x, y, r, rgba) {
+  const gr = g.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, rgba); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+
+let spd = 0, odo = 0, night = 0, tPrev = performance.now();
+
+function drawScene(now, dt, ls) {
+  night = lerp(night, S.d ? 1 : 0, Math.min(1, dt * 1.6));
+  const hz = H * 0.44, vx = W / 2;
+
+  // Troi
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, mix('#3f97e0', '#02040b', night));
+  sky.addColorStop(1, mix('#d4ebff', '#1b2244', night));
+  g.fillStyle = sky; g.fillRect(0, 0, W, hz + 1);
+  if (night < 0.97) {                                   // mat troi + may ban ngay
+    g.globalAlpha = 1 - night;
+    glowSpot(W * 0.16, hz * 0.3, H * 0.16, 'rgba(255,244,200,0.9)');
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let i = 0; i < 3; i++) {
+      const cx = mod(now / 1000 * (6 + i * 3) + i * W * 0.37, W + 240) - 120, cy = hz * (0.22 + i * 0.16), s = H * (0.05 + i * 0.012);
+      g.beginPath(); g.ellipse(cx, cy, s * 2.2, s * 0.7, 0, 0, 7); g.ellipse(cx + s, cy - s * 0.35, s * 1.3, s * 0.6, 0, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  if (night > 0.03) {                                   // sao + trang ban dem
+    g.fillStyle = '#fff';
+    for (const [x, y, s] of STARS) {
+      g.globalAlpha = night * (0.3 + 0.7 * s) * (0.75 + 0.25 * Math.sin(now / 500 + x * 50));
+      g.fillRect(x * W, y * hz * 0.88, 1 + s * 1.2, 1 + s * 1.2);
+    }
+    g.globalAlpha = night;
+    g.fillStyle = '#f5efd8'; g.beginPath(); g.arc(W * 0.84, hz * 0.27, H * 0.04, 0, 7); g.fill();
+    g.fillStyle = mix('#3f97e0', '#02040b', night); g.beginPath(); g.arc(W * 0.84 + H * 0.016, hz * 0.27 - H * 0.01, H * 0.037, 0, 7); g.fill();
+    g.globalAlpha = 1;
+  }
+  // Nui xa
+  g.fillStyle = mix('#7d98b8', '#0a1020', night);
+  g.beginPath(); g.moveTo(0, hz);
+  for (let i = 0; i < PEAKS.length; i += 2) g.lineTo(PEAKS[i] * W, hz - PEAKS[i + 1] * hz * 0.16);
+  g.lineTo(W, hz); g.closePath(); g.fill();
+
+  // Mat dat + duong phoi canh
+  g.fillStyle = mix('#5a8446', '#060b08', night); g.fillRect(0, hz, W, H - hz);
+  // u = vi tri ngang tinh theo be rong 1 lan; xe chay lan PHAI (u = 0), vach giua u = -0.5
+  const zN = 2, LW = W * 0.52, cu = game.on ? game.u : 0;   // lai thu: camera theo xe, duong truot ngang
+  const Y = (z) => hz + (H - hz) * (zN / z), X = (z, u) => vx + (u - cu) * LW * (zN / z);
+  g.fillStyle = mix('#4b5058', '#101317', night);
+  g.beginPath(); g.moveTo(X(zN, -1.5), H); g.lineTo(X(zN, 0.5), H); g.lineTo(vx, hz); g.closePath(); g.fill();
+  g.fillStyle = mix('#e6e8e3', '#4c5158', night);         // vach le duong (lien)
+  for (const [u0, u1] of [[-1.47, -1.43], [0.43, 0.47]]) {
+    g.beginPath(); g.moveTo(X(zN, u0), H); g.lineTo(X(zN, u1), H); g.lineTo(vx, hz); g.closePath(); g.fill();
+  }
+  const SP = 10, DL = 4.5, ND = 18;                       // vach giua dut khuc, chay theo toc do
+  g.fillStyle = mix('#f4f4ee', '#7a8089', night);
+  for (let k = 0; k < ND; k++) {
+    const z0 = zN + mod(k * SP - odo, ND * SP), z1 = z0 + DL;
+    const y0 = Y(z0), y1 = Y(z1), c0 = X(z0, -0.5), c1 = X(z1, -0.5);
+    const w0 = LW * (zN / z0) * 0.016, w1 = LW * (zN / z1) * 0.016;
+    g.beginPath(); g.moveTo(c0 - w0, y0); g.lineTo(c0 + w0, y0); g.lineTo(c1 + w1, y1); g.lineTo(c1 - w1, y1); g.closePath(); g.fill();
+  }
+  const posts = [];                                       // coc tieu ben duong
+  for (let k = 0; k < 12; k++) posts.push(zN + 0.8 + mod(k * 14 - odo, 12 * 14));
+  posts.sort((a, b) => b - a);
+  for (const z of posts) {
+    const y = Y(z), k = zN / z, ph = H * 0.2 * k, pw = Math.max(1.5, W * 0.012 * k);
+    for (const u of [-1.62, 0.62]) {
+      const x = X(z, u);
+      g.fillStyle = mix('#eef0f2', '#30353c', night); g.fillRect(x - pw / 2, y - ph, pw, ph);
+      const lit = ls.head && night > 0.3;
+      g.fillStyle = lit ? '#ffb347' : mix('#d97706', '#3d250b', night);
+      g.fillRect(x - pw / 2, y - ph * 0.86, pw, ph * 0.14);
+    }
+  }
+
+  if (game.on) { drawRadar(X, Y, zN); drawObstacles(X, Y, zN, LW, ls, now); }
+
+  // Xe (nhin tu phia sau)
+  const cw = Math.min(W * 0.36, 430), ch = cw * 0.56, x0 = vx - cw / 2, y0 = H - ch - H * 0.035;
+  const bob = spd > 1 ? Math.sin(now / 70) * Math.min(1.2, spd / 60) : 0;
+
+  g.save(); g.globalCompositeOperation = 'lighter';
+  if (ls.head) {                                          // den pha chieu len mat duong
+    const k = 0.14 + 0.6 * night, top = Y(34), base = y0 + ch * 0.12;
+    const beam = g.createLinearGradient(0, base, 0, top);
+    beam.addColorStop(0, `rgba(255,246,214,${k})`); beam.addColorStop(1, 'rgba(255,246,214,0)');
+    g.fillStyle = beam;
+    g.beginPath(); g.moveTo(x0 + cw * 0.12, base); g.lineTo(X(34, cu - 0.42), top); g.lineTo(X(34, cu + 0.42), top); g.lineTo(x0 + cw * 0.88, base); g.closePath(); g.fill();
+  }
+  if (ls.brake) glowSpot(vx, y0 + ch * 0.9, cw * 0.85, `rgba(255,30,30,${0.18 + 0.25 * night})`);
+  if (ls.L) glowSpot(x0 + cw * 0.08, y0 + ch * 0.62, cw * 0.32, `rgba(255,170,30,${0.15 + 0.3 * night})`);
+  if (ls.R) glowSpot(x0 + cw * 0.92, y0 + ch * 0.62, cw * 0.32, `rgba(255,170,30,${0.15 + 0.3 * night})`);
+  g.restore();
+
+  g.save(); g.translate(0, bob);
+  if (game.on) { g.translate(vx, y0 + ch); g.rotate(game.steer * 0.05); g.translate(-vx, -(y0 + ch)); }   // dang danh lai: xe nghieng nhe
+  g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(vx, y0 + ch * 0.99, cw * 0.56, ch * 0.08, 0, 0, 7); g.fill();
+  g.fillStyle = '#0a0c0f';
+  rr(x0 + cw * 0.06, y0 + ch * 0.7, cw * 0.17, ch * 0.29, 6); g.fill();
+  rr(x0 + cw * 0.77, y0 + ch * 0.7, cw * 0.17, ch * 0.29, 6); g.fill();
+  const paint = mix('#c3cad4', '#2b3139', night * 0.85), paint2 = mix('#8994a3', '#1a1e24', night * 0.85);
+  g.fillStyle = paint2;
+  g.beginPath(); g.moveTo(x0 + cw * 0.13, y0 + ch * 0.42); g.lineTo(x0 + cw * 0.24, y0 + ch * 0.07);
+  g.quadraticCurveTo(vx, y0 - ch * 0.03, x0 + cw * 0.76, y0 + ch * 0.07); g.lineTo(x0 + cw * 0.87, y0 + ch * 0.42); g.closePath(); g.fill();
+  const glass = g.createLinearGradient(0, y0 + ch * 0.1, 0, y0 + ch * 0.38);
+  glass.addColorStop(0, mix('#26364a', '#070b11', night)); glass.addColorStop(1, mix('#6b84a3', '#121b27', night));
+  g.fillStyle = glass;
+  g.beginPath(); g.moveTo(x0 + cw * 0.19, y0 + ch * 0.38); g.lineTo(x0 + cw * 0.28, y0 + ch * 0.13);
+  g.quadraticCurveTo(vx, y0 + ch * 0.06, x0 + cw * 0.72, y0 + ch * 0.13); g.lineTo(x0 + cw * 0.81, y0 + ch * 0.38); g.closePath(); g.fill();
+  lamp(x0 + cw * 0.42, y0 + ch * 0.085, cw * 0.16, ch * 0.028, ls.brake ? '#ff3333' : mix('#5a1418', '#250909', night), ls.brake ? 18 : 0);
+  const body = g.createLinearGradient(0, y0 + ch * 0.38, 0, y0 + ch * 0.86);
+  body.addColorStop(0, paint); body.addColorStop(1, paint2);
+  g.fillStyle = body; rr(x0, y0 + ch * 0.38, cw, ch * 0.46, ch * 0.09); g.fill();
+  const tail = ls.brake ? '#ff2a2a' : (ls.head ? '#b0151f' : mix('#5c1419', '#2b0a0c', night));
+  const tg = ls.brake ? 30 : (ls.head ? 10 : 0);
+  lamp(x0 + cw * 0.035, y0 + ch * 0.46, cw * 0.25, ch * 0.11, tail, tg);
+  lamp(x0 + cw * 0.715, y0 + ch * 0.46, cw * 0.25, ch * 0.11, tail, tg);
+  const amberOff = mix('#5b4212', '#271c08', night);
+  lamp(x0 + cw * 0.035, y0 + ch * 0.59, cw * 0.15, ch * 0.065, ls.L ? '#ffb11a' : amberOff, ls.L ? 26 : 0);
+  lamp(x0 + cw * 0.815, y0 + ch * 0.59, cw * 0.15, ch * 0.065, ls.R ? '#ffb11a' : amberOff, ls.R ? 26 : 0);
+  // Bien so: nen trang vien den; chu tu thu nho cho vua bien
+  const PLATE = 'minhuyen1402', plw = cw * 0.34, plh = ch * 0.12;
+  g.fillStyle = mix('#f1f5f9', '#868d96', night * 0.7); rr(vx - plw / 2, y0 + ch * 0.6, plw, plh, 3); g.fill();
+  g.strokeStyle = '#0f172a'; g.lineWidth = Math.max(1, ch * 0.008); g.stroke();
+  let fs = Math.max(9, ch * 0.075);
+  g.font = `700 ${fs}px "Segoe UI", sans-serif`;
+  const tw = g.measureText(PLATE).width;
+  if (tw > plw * 0.88) { fs *= plw * 0.88 / tw; g.font = `700 ${fs}px "Segoe UI", sans-serif`; }
+  g.fillStyle = '#0f172a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(PLATE, vx, y0 + ch * 0.6 + plh / 2 + 1);
+  g.fillStyle = mix('#3a414b', '#0e1114', night); rr(x0 + cw * 0.02, y0 + ch * 0.79, cw * 0.96, ch * 0.075, ch * 0.035); g.fill();
+  g.restore();
+
+  // Canh bao vien do: qua toc do / phanh gap
+  if (S.v > 0 && (S.o || S.e || S.x || S.a === 2)) {
+    const a = S.e || S.x || S.a === 2 ? (blinkOn(now) ? 0.42 : 0.1) : 0.2 + 0.12 * Math.sin(now / 140);
+    const vg = g.createRadialGradient(vx, H * 0.55, Math.min(W, H) * 0.35, vx, H * 0.55, Math.max(W, H) * 0.8);
+    vg.addColorStop(0, 'rgba(239,68,68,0)'); vg.addColorStop(1, `rgba(${S.e || S.a === 2 ? '251,146,60' : '239,68,68'},${a})`);
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  }
+  if (game.on) drawHud(now);
+}
+
+/* ================= Lai thu: ne chuong ngai vat (MPU6050 hoac phim) ================= */
+// Toc do lay tu ECU (bien tro / cruise). ESP32 gui {"g":[ax,ay,az]} tu MPU6050.
+// Dung chuong ngai vat -> gui VACHAM -> ESP32 gui goi ALERT cho ECU (chi v3 moi co: den khan cap + coi).
+const game = { on: false, auto: true, u: 0, steer: 0, obs: [], nextPos: 0, score: 0, hits: 0, hitT: -1e9, sentT: -1e9, brakeT: -1e9,
+  missT: -1e9, kL: false, kR: false, uiT: 0 };
+const mpu = { v: null, t: 0, up: null, left: null, wait: 0, n: 0 };
+try { Object.assign(mpu, JSON.parse(localStorage.getItem('ecu-mpu-lai') || '{}')); } catch (e) { /* bo qua */ }
+const saveMpu = () => { try { localStorage.setItem('ecu-mpu-lai', JSON.stringify({ up: mpu.up, left: mpu.left })); } catch (e) { } };
+const CAR_HALF = 0.33;                                     // nua be ngang xe, tinh theo be rong 1 lan duong
+const HALF = [0.1, 0.27, 0.1];                             // nua be ngang vat can: 0 coc, 1 rao chan, 2 nguoi
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+// Cam yen thi gia toc 3 truc la mot mui ten chi huong trong luc. Can bang 2 buoc:
+// (1) cam thang: nho mui ten do la "up"; (2) nghieng TRAI: mui ten lech ve dau thi do la "left".
+// Goc lai = atan2(phan lech sang trai, phan con theo huong cu), nen module nam, dung hay lat nguoc deu dung.
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (a) => { const n = Math.hypot(...a) || 1; return a.map((x) => x / n); };
+const across = (a, up) => { const k = dot(a, up); return a.map((x, i) => x - k * up[i]); };   // phan cua a vuong goc voi up
+const mpuLive = (now) => !!mpu.v && now - mpu.t < 700;
+function onMpu(g) {
+  if (!Array.isArray(g) || g.length !== 3) return;
+  const now = performance.now();
+  mpu.v = mpuLive(now) ? mpu.v.map((x, i) => lerp(x, g[i], 0.5)) : g.slice();   // lam muot cho bot rung tay
+  mpu.t = now;
+  if (!mpu.wait) return;
+  const off = across(unit(mpu.v), mpu.up);
+  mpu.n = Math.hypot(...off) > 0.34 ? mpu.n + 1 : 0;       // 0,34 = sin 20 do
+  if (mpu.n >= 6) { mpu.left = unit(off); mpu.wait = 0; saveMpu(); toast('Xong! Nghiêng trái / phải để lái', 'ok'); }
+}
+function mpuZero() {                                       // buoc 1; buoc 2 nam trong onMpu
+  const now = performance.now();
+  if (!mpuLive(now)) { toast('Chưa thấy MPU6050: bấm Kiểm tra dây', 'warn'); return; }
+  mpu.up = unit(mpu.v); mpu.n = 0; mpu.wait = now + 15000;
+  toast('Đã nhớ tư thế đi thẳng. Giờ nghiêng MPU6050 sang TRÁI', 'info');
+}
+function mpuStart() {                                      // bat dau lai thu: dang cam the nao la di thang
+  if (!mpuLive(performance.now())) return;
+  const up = unit(mpu.v), l = mpu.left && across(mpu.left, up);
+  if (l && Math.hypot(...l) > 0.5) { mpu.up = up; mpu.left = unit(l); saveMpu(); }
+  else mpuZero();                                          // chua can bang lan nao, hoac module cam kieu khac han
+}
+function mpuAngle(now) {                                   // goc lai (do): am = trai, duong = phai; null = lai bang phim
+  if (!mpuLive(now) || !mpu.up || !mpu.left || mpu.wait) return null;
+  const v = unit(mpu.v), l = dot(v, mpu.left), u = dot(v, mpu.up), a = -Math.atan2(l, u) * 180 / Math.PI;
+  mpu.rest = Math.hypot(l, u) < 0.5 || Math.abs(a) > 80;   // dat xuong ban: mui ten chi huong khac han, coi nhu tha vo lang
+  return mpu.rest ? 0 : a;
+}
+let actx = null;                                           // coi gia tren laptop khi khong co board that
+function beepPc(n) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = actx.currentTime + 0.02;
+    for (let i = 0; i < n; i++) {                          // giong ECU: keu 120 ms, nghi 120 ms
+      const o = actx.createOscillator(), v = actx.createGain();
+      o.type = 'square'; o.frequency.value = 2300; v.gain.value = 0.05;
+      o.connect(v).connect(actx.destination);
+      o.start(t0 + i * 0.24); o.stop(t0 + i * 0.24 + 0.12);
+    }
+  } catch (e) { /* trinh duyet chan am thanh */ }
+}
+
+/* ----- ADAS (ECU v3): web lam radar + camera, ECU quyet dinh, web lam theo ----- */
+// Web gui "RADAR <vat can cach bao nhieu m> <co>" 10 lan/giay (co: 1 lan trai trong, 2 lan phai trong, 4 tai xe dang danh lai).
+// ESP32 doi thanh goi RADAR qua UART; ECU tra loi {"r":[che do,km/h,m can de phanh,m can de ne]}.
+// Che do: 0 khong can thiep, 1 canh bao, 2 tu phanh (toc do do ECU giam), 3 / 4 tu ne trai / phai (web danh lai sang lan do).
+const adas = { d: 255, fl: 0, bm: 0, sm: 0, sentT: -1e9, gotT: -1e9, wait: false, tgt: null, dir: 0, dodgeT: -1e9 };
+function setAdas(m) {
+  if (m === S.a) return;
+  S.a = m;
+  if (m >= 3) { adas.dir = m === 3 ? -1 : 1; adas.tgt = m === 3 ? -1 : 0; adas.dodgeT = performance.now(); }
+}
+function onRadar([mode, kmh, brakeM, steerM]) {
+  Object.assign(adas, { wait: false, gotT: performance.now(), bm: brakeM, sm: steerM });
+  S.s = kmh;                                               // toc do moi 10 lan/giay: xe tren man hinh phanh dung luc voi ECU
+  setAdas(mode);
+}
+function radarTick(now, drv) {
+  if (!link || !(S.v >= 3) || fota.p >= 0) { adas.d = 255; adas.tgt = null; return; }
+  const ms = spd / 3.6, side = game.u < -0.5 ? 0 : -1;     // side: lan ben canh
+  const look = Math.max(15, ms + spd * spd / 216 + 3 + 0.3 * ms);   // lan ben "trong" = sang do roi van con du cho de phanh
+  let d = 255, free = true;
+  for (const o of game.obs) {
+    const z = o.pos - odo - 2.2;                           // tinh tu dau xe
+    if (o.hit) continue;
+    if (z >= 0 && Math.abs(o.u - game.u) < CAR_HALF + HALF[o.kind] + 0.06) d = Math.min(d, z);
+    const blocks = o.kind === 2 ? Math.abs(o.u + 0.5) < 1.15 : Math.abs(o.u - side) < CAR_HALF + HALF[o.kind] + 0.06;
+    if (blocks && z > -5 && z < look) free = false;        // nguoi qua duong thi chan ca 2 lan
+  }
+  const ble = link.kind === 'ble';                         // Bluetooth tre hon USB: tru san quang duong di trong luc tre
+  adas.d = d > 250 ? 255 : Math.max(0, Math.floor(d - (ble ? ms * 0.25 : 0)));
+  adas.fl = (free ? (side < 0 ? 1 : 2) : 0) | (drv ? 4 : 0);
+  if (now - adas.sentT < (ble ? 200 : 100) || (adas.wait && now - adas.sentT < 400)) return;   // chua co tra loi thi cho
+  adas.sentT = now; adas.wait = true;
+  link.send(`RADAR ${adas.d} ${adas.fl}`);                 // khong ghi nhat ky: 10 lan/giay
+}
+
+/* ----- Vat can ----- */
+const mkObs = (pos, u, kind) => ({ pos, u, kind, hit: false, done: false, stopT: 0, away: 0, walk: 0, flee: false });
+const carLane = () => (game.u < -0.5 ? -1 : 0);
+const mkPerson = (pos) => mkObs(pos, carLane() ? -1.62 : 0.62, 2);   // dung cho o le duong ben lan xe dang chay
+function dropObs(what) {                                   // nut / phim 1 2 3: tha vat can theo y muon, thoi ngau nhien
+  if (!game.on) $('#gameBtn').click();
+  setAuto(false);
+  const pos = odo + Math.max(60, spd * spd / 216 + spd / 3.6 * 2.6 + 15);   // du xa de thay canh bao truoc
+  game.obs = game.obs.filter((o) => o.pos < odo + 4);
+  if (what === 3) game.obs.push(mkPerson(pos));
+  else {
+    game.obs.push(mkObs(pos, carLane(), 1));
+    if (what === 2) game.obs.push(mkObs(pos, -1 - carLane(), 1));
+  }
+}
+function setAuto(on) {
+  if (on && !game.auto) game.nextPos = odo + 45;
+  game.auto = on;
+  $('#obsAuto').classList.toggle('active', on);
+}
+function moveObs(o, now, dt) {
+  const z = o.pos - odo - 2.2, ms = spd / 3.6, inPath = Math.abs(o.u - game.u) < CAR_HALF + HALF[o.kind] + 0.06;
+  if (o.kind === 2) {                                      // nguoi: xe toi vua tam moi buoc ra, du cham de xe kip dung han
+    if (!o.walk) {
+      const w = clamp(1 / (spd / 30 + 2.2), 0.18, 0.35), gap = Math.max(0, Math.abs(o.u - game.u) - 0.49);
+      if (spd > 1 && z < spd * spd / 216 + 3 + ms * (1.4 + gap / w)) o.walk = o.u > -0.5 ? -w : w;
+    } else if (!o.flee && inPath && z > 0 && z < ms * 0.45 + 0.8) {   // xe khong phanh (v1, v2): nguoi phai nhay ra
+      o.flee = true; o.walk = o.u > game.u ? 2.2 : -2.2; game.missT = now;
+    }
+    o.u += o.walk * dt;
+  } else if (o.away) o.u += o.away * dt * 1.2;             // xe da dung cho: don vat can sang ben cho xe di tiep
+  else if (spd < 0.5 && inPath && z > 0 && z < 16) {
+    o.stopT = o.stopT || now;
+    if (now - o.stopT > 1500) o.away = o.u < -0.5 ? -1 : 1;
+  }
+}
+function gameTick(now, dt) {
+  if (!game.on) return;
+  if (mpu.wait) { game.obs = []; game.nextPos = odo + 80; }   // dang can bang thi chua dat vat can
+  const a = mpuAngle(now);
+  const key = (game.kR ? 1 : 0) - (game.kL ? 1 : 0);       // phim uu tien hon MPU
+  const drv = key !== 0 || (a !== null && Math.abs(a) >= 15);   // tai xe dang danh lai that su: ADAS nhuong
+  if (adas.tgt !== null && (drv || Math.abs(adas.tgt - game.u) < 0.04)) adas.tgt = null;
+  const want = adas.tgt !== null ? clamp((adas.tgt - game.u) * 2.5, -1, 1)   // ECU bao ne: xe tu danh lai sang lan ben
+    : key || (a === null || Math.abs(a) < 3 ? 0 : clamp(a / 30, -1, 1));     // nghieng 30 do = danh het lai
+  game.steer = lerp(game.steer, want, Math.min(1, dt * 8));
+  game.u = clamp(game.u + game.steer * dt * Math.min(1.8, spd / 35), -1.2, 0.2);   // khong cho xe ra khoi duong
+  while (game.auto && game.nextPos < odo + 160) {          // ngau nhien: luon chua 1 lan trong, chay nhanh thi thua hon
+    game.nextPos += Math.max(28, spd / 3.6 * 2.2) + Math.random() * 24;
+    const k = Math.random();
+    game.obs.push(k < 0.18 ? mkPerson(game.nextPos)
+      : mkObs(game.nextPos, (Math.random() < 0.5 ? -1 : 0) + (Math.random() - 0.5) * 0.3, k < 0.65 ? 0 : 1));
+  }
+  for (const o of game.obs) {
+    moveObs(o, now, dt);
+    if (o.done || o.pos - odo > 2.2) continue;             // chua toi dau xe
+    o.done = true;
+    if (o.kind === 2) { if (!o.flee) game.score++; }
+    else if (Math.abs(o.u - game.u) < CAR_HALF + HALF[o.kind]) { o.hit = true; crash(now); }
+    else game.score++;
+  }
+  game.obs = game.obs.filter((o) => o.pos - odo > -3 && Math.abs(o.u + 0.5) < 2.2);
+  radarTick(now, drv);
+}
+function crash(now) {
+  game.hits++;
+  game.hitT = now;
+  if (!link || link.kind === 'demo') beepPc(5);            // board that thi coi tren ECU v3 keu
+  if (link && now - game.sentT > 1500) { game.sentT = now; send('VACHAM'); }
+}
+function brake() {                                         // Space: phanh = tat cruise (toc do con lai theo bien tro)
+  game.brakeT = performance.now();
+  if (link && link.kind === 'demo') $('#simSpeed').value = Math.max(0, +$('#simSpeed').value - 15);
+  if (S.c > 0) send('CRUISE TAT');
+}
+function drawRadar(X, Y, zN) {                             // vung quet truoc xe: xanh = trong, vang = canh bao, do = phanh, xanh duong = ne
+  if (!(S.v >= 3) || fota.p >= 0) return;
+  const z0 = zN + 1.2, z1 = zN + 2.2 + clamp(adas.d, 1, 60), dodge = adas.tgt !== null;
+  const c = S.a === 2 ? '239,68,68' : dodge ? '56,189,248' : S.a === 1 ? '251,191,36' : '74,222,128';
+  const u0 = game.u, u1 = dodge ? adas.tgt : u0;
+  const gr = g.createLinearGradient(0, Y(z0), 0, Y(z1));
+  gr.addColorStop(0, `rgba(${c},${S.a || dodge ? 0.5 : 0.28})`); gr.addColorStop(1, `rgba(${c},0.06)`);
+  g.fillStyle = gr;
+  g.beginPath(); g.moveTo(X(z0, u0 - CAR_HALF), Y(z0)); g.lineTo(X(z0, u0 + CAR_HALF), Y(z0));
+  g.lineTo(X(z1, u1 + CAR_HALF), Y(z1)); g.lineTo(X(z1, u1 - CAR_HALF), Y(z1)); g.closePath(); g.fill();
+}
+function drawPerson(x, y, h, o, now) {                     // nguoi doi non la, chan tay vung theo buoc
+  const sw = o.walk ? Math.sin(now / (o.flee ? 45 : 130)) * h * 0.14 : 0;
+  const line = (x0, y0, x1, y1, w, c) => { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+  g.lineCap = 'round';
+  line(x, y - h * 0.45, x - sw, y, h * 0.09, '#1e293b'); line(x, y - h * 0.45, x + sw, y, h * 0.09, '#1e293b');
+  line(x, y - h * 0.7, x + sw, y - h * 0.44, h * 0.06, '#1d4ed8'); line(x, y - h * 0.7, x - sw, y - h * 0.44, h * 0.06, '#1d4ed8');
+  line(x, y - h * 0.5, x, y - h * 0.68, h * 0.19, '#2563eb');
+  g.fillStyle = '#e8b98a'; g.beginPath(); g.arc(x, y - h * 0.86, h * 0.075, 0, 7); g.fill();
+  g.fillStyle = '#fde68a'; g.beginPath(); g.moveTo(x - h * 0.17, y - h * 0.87); g.lineTo(x, y - h * 1.02); g.lineTo(x + h * 0.17, y - h * 0.87); g.closePath(); g.fill();
+}
+function drawObstacles(X, Y, zN, LW, ls, now) {
+  const list = game.obs.map((o) => ({ o, z: zN + o.pos - odo })).filter((p) => p.z > zN * 0.8 && p.z < 170).sort((a, b) => b.z - a.z);
+  for (const { o, z } of list) {
+    const k = zN / z, x = X(z, o.u), y = Y(z);
+    g.save();
+    g.globalAlpha = night < 0.5 || (ls.head && z < 36) ? 1 : 0.22;   // dem toi: chi thay ro trong vung den pha chieu toi
+    if (o.hit) { g.translate(x, y); g.rotate(o.u < game.u ? -1.2 : 1.2); g.translate(-x, -y); }
+    if (o.kind === 2) {                                    // nguoi qua duong, duoi chan la vach ke
+      const za = Math.max(zN * 0.9, z - 1.3), zb = z + 1.3;
+      g.fillStyle = mix('#f4f4ee', '#8b9199', night);
+      for (let u = -1.4; u < 0.35; u += 0.25) {
+        g.beginPath(); g.moveTo(X(za, u), Y(za)); g.lineTo(X(za, u + 0.13), Y(za)); g.lineTo(X(zb, u + 0.13), Y(zb)); g.lineTo(X(zb, u), Y(zb)); g.closePath(); g.fill();
+      }
+      drawPerson(x, y, H * 0.42 * k, o, now);
+    } else if (o.kind === 0) {                             // coc giao thong
+      const h = H * 0.17 * k, w = LW * 0.2 * k;
+      g.fillStyle = '#1f2937'; g.fillRect(x - w * 0.62, y - h * 0.07, w * 1.24, h * 0.07);
+      g.fillStyle = '#f97316';
+      g.beginPath(); g.moveTo(x - w / 2, y - h * 0.07); g.lineTo(x + w / 2, y - h * 0.07); g.lineTo(x + w * 0.1, y - h); g.lineTo(x - w * 0.1, y - h); g.closePath(); g.fill();
+      g.fillStyle = '#f8fafc'; g.fillRect(x - w * 0.28, y - h * 0.58, w * 0.56, h * 0.13);
+    } else {                                               // rao chan soc do trang
+      const h = H * 0.12 * k, w = LW * 0.55 * k;
+      g.fillStyle = '#475569'; g.fillRect(x - w * 0.42, y - h * 0.5, w * 0.05, h * 0.5); g.fillRect(x + w * 0.37, y - h * 0.5, w * 0.05, h * 0.5);
+      g.fillStyle = '#f8fafc'; g.fillRect(x - w / 2, y - h, w, h * 0.5);
+      g.fillStyle = '#dc2626';
+      for (let i = 0; i < 4; i++) g.fillRect(x - w / 2 + (2 * i + 0.5) * w / 8, y - h, w / 8, h * 0.5);
+    }
+    g.restore();
+  }
+}
+function drawHud(now) {
+  g.save();
+  g.textAlign = 'left'; g.textBaseline = 'middle';       // goc duoi ben trai: khong de len banner, xe
+  const a = mpuAngle(now);
+  const lines = [`vượt ${game.score} · đụng ${game.hits}`, a === null ? 'lái: phím ← →' : 'lái: MPU6050', 'Space: phanh · 1 2 3: vật cản'];
+  if (S.v === 1 || S.v === 2) lines.push('ADAS: chưa có, cần v3');
+  if (spd < 1 && S.a !== 2) lines.push('xe đứng: vặn ga / Cruise');
+  if (W < 520) lines.length = 1;                           // man hinh hep: chi hien diem, khong che xe
+  g.font = '600 12px "Segoe UI", sans-serif';
+  const bw = Math.max(...lines.map((t) => g.measureText(t).width)) + 22, bh = 26 + lines.length * 17, by = H - bh - 10;
+  g.fillStyle = 'rgba(2, 6, 23, .66)'; rr(10, by, bw, bh, 8); g.fill();
+  g.fillStyle = '#fdba74'; g.font = '800 12px "Segoe UI", sans-serif'; g.fillText('LÁI THỬ', 21, by + 15);
+  g.fillStyle = '#e2e8f0'; g.font = '600 12px "Segoe UI", sans-serif';
+  lines.forEach((t, i) => g.fillText(t, 21, by + 33 + i * 17));
+  if (now - game.brakeT < 600) { g.fillStyle = '#fca5a5'; g.font = '800 15px "Segoe UI", sans-serif'; g.fillText('PHANH', 21, by - 14); }
+  if (mpu.wait) {                                          // dang can bang: nhac buoc 2
+    const t = '← Nghiêng MPU6050 sang TRÁI';
+    g.textAlign = 'center'; g.font = `800 ${Math.round(Math.min(H * 0.08, W * 0.05))}px "Segoe UI", sans-serif`;
+    g.lineWidth = 5; g.strokeStyle = 'rgba(2, 6, 23, .85)'; g.strokeText(t, W / 2, H * 0.34);
+    g.fillStyle = '#fde68a'; g.fillText(t, W / 2, H * 0.34);
+  }
+  if (S.v >= 3) drawAdas();
+  const miss = now - game.missT;
+  if (miss < 1500 && miss >= 0) {                          // ban cu khong biet phanh cho nguoi
+    g.globalAlpha = 1 - miss / 1500; g.textAlign = 'center';
+    g.font = `800 ${Math.round(Math.min(H * 0.1, W * 0.07))}px "Segoe UI", sans-serif`;
+    g.lineWidth = 6; g.strokeStyle = 'rgba(69, 10, 10, .8)'; g.strokeText('SUÝT ĐÂM NGƯỜI!', W / 2, H * 0.3);
+    g.fillStyle = '#fed7aa'; g.fillText('SUÝT ĐÂM NGƯỜI!', W / 2, H * 0.3);
+    g.globalAlpha = 1;
+  }
+  const since = now - game.hitT;
+  if (since < 1200) {                                      // vua va cham: nen do + chu lon mo dan
+    g.globalAlpha = 1 - since / 1200;
+    g.fillStyle = 'rgba(220, 38, 38, .32)'; g.fillRect(0, 0, W, H);
+    g.font = `800 ${Math.round(H * 0.12)}px "Segoe UI", sans-serif`; g.textAlign = 'center';
+    g.lineWidth = 6; g.strokeStyle = 'rgba(69, 10, 10, .8)'; g.strokeText('VA CHẠM!', W / 2, H * 0.3);
+    g.fillStyle = '#fff'; g.fillText('VA CHẠM!', W / 2, H * 0.3);
+  }
+  g.restore();
+}
+function drawAdas() {                                      // goc duoi ben phai: 2 so ECU dang so sanh
+  const m = adas.tgt !== null && S.a < 2 ? (adas.dir < 0 ? 3 : 4) : S.a, free = adas.fl & 3;
+  const dodge = m >= 3 || (m < 2 && S.s > 60 && free);      // dang phanh / dang ne: giu dau tich o cai ECU da chon
+  const title = 'ADAS · ' + ['sẵn sàng', 'CẢNH BÁO', 'TỰ PHANH', 'TỰ NÉ ←', 'TỰ NÉ →'][m];
+  const ON = '#86efac', OFF = '#94a3b8';
+  const lines = W < 520 ? [] : [[adas.d < 255 ? `vật cản cách ${adas.d} m` : 'đường trống', '#e2e8f0'],
+    [`phanh cần ${adas.bm} m` + (dodge ? '' : ' ✓'), dodge ? OFF : ON],
+    [free || dodge ? `né cần ${adas.sm} m` + (dodge ? ' ✓' : '') : 'né: làn bên bị chắn', dodge ? ON : OFF]];
+  g.textAlign = 'left'; g.font = '800 12px "Segoe UI", sans-serif';
+  let tw = g.measureText(title).width;
+  g.font = '600 12px "Segoe UI", sans-serif';
+  for (const [t] of lines) tw = Math.max(tw, g.measureText(t).width);
+  const bw = tw + 22, bh = 26 + lines.length * 17 + (lines.length ? 4 : 0), x = W - bw - 10, y = H - bh - 10;
+  g.fillStyle = 'rgba(2, 6, 23, .66)'; rr(x, y, bw, bh, 8); g.fill();
+  lines.forEach(([t, c], i) => { g.fillStyle = c; g.fillText(t, x + 11, y + 33 + i * 17); });
+  g.font = '800 12px "Segoe UI", sans-serif'; g.fillStyle = ['#86efac', '#fde68a', '#fca5a5', '#7dd3fc', '#7dd3fc'][m]; g.fillText(title, x + 11, y + 15);
+}
+function renderMpu(now) {
+  if (mpu.wait && now > mpu.wait) { mpu.wait = 0; toast('Chưa thấy nghiêng sang trái: bấm Cân bằng lại', 'warn'); }
+  const a = mpuAngle(now);
+  $('#mpuTxt').textContent = !mpuLive(now) ? 'chưa thấy MPU6050 · lái bằng phím ← →'
+    : mpu.wait ? 'giờ nghiêng MPU6050 sang TRÁI…'
+    : a === null ? 'đã nhận MPU6050: cầm thẳng rồi bấm Cân bằng'
+    : mpu.rest ? 'MPU6050 đang đặt xuống: như thả vô lăng'
+    : 'MPU6050: ' + (Math.abs(a) < 3 ? 'đi thẳng' : `nghiêng ${a < 0 ? 'trái' : 'phải'} ${Math.round(Math.abs(a))}°`);
+}
+
+/* ================= Vong lap ve ================= */
+function frame(now) {
+  const dt = Math.min(0.1, (now - tPrev) / 1000);
+  tPrev = now;
+  const target = S.v > 0 && fota.p < 0 ? S.s : 0;
+  spd = lerp(spd, target, Math.min(1, dt * (now - adas.gotT < 500 ? 12 : 4)));   // co radar: toc do ve 10 lan/giay, bam sat hon
+  if (Math.abs(spd - target) < 0.05) spd = target;
+  odo += spd / 3.6 * dt;
+  gameTick(now, dt);
+  memTick(now, dt);
+  const ls = lampState(now);
+  if (W > 0 && H > 0) {
+    g.save();
+    const sk = game.on ? Math.max(0, 1 - (now - game.hitT) / 400) * 9 : 0;   // va cham: rung man hinh
+    if (sk) g.translate((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk);
+    drawScene(now, dt, ls);
+    g.restore();
+  }
+  if (now - game.uiT > 250) { game.uiT = now; renderMpu(now); }
+  drawGauge(spd);
+  drawLamps(ls);
+  renderBanner(now);
+  // Khong thay du lieu 3 giay (vd ESP32 vua khoi dong lai): xin lai DASH 1
+  if (link && link.kind !== 'demo' && fota.p < 0 && now - lastRx > 3000 && now - lastDashReq > 3000) {
+    lastDashReq = now;
+    link.send('DASH 1');
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ================= Gan su kien ================= */
+$('#btnBle').onclick = connectBle;
+$('#btnUsb').onclick = connectUsb;
+$('#btnDemo').onclick = startDemo;
+$('#btnOff').onclick = disconnect;
+for (const b of document.querySelectorAll('[data-act]')) {
+  b.onclick = () => ({ ble: connectBle, usb: connectUsb, demo: startDemo })[b.dataset.act]();
+}
+for (const b of document.querySelectorAll('[data-cmd]')) b.onclick = () => send(b.dataset.cmd);
+$('#thrSet').onclick = () => {
+  const v = parseInt($('#thrIn').value, 10);
+  if (v >= 400 && v <= 4000) send('NGUONG ' + v); else toast('Ngưỡng phải từ 400 đến 4000', 'warn');
+};
+$('#cruiseSet').onclick = () => {
+  const v = parseInt($('#cruiseIn').value, 10);
+  if (v >= 20 && v <= 120) send('CRUISE ' + v); else toast('Tốc độ cruise phải từ 20 đến 120 km/h', 'warn');
+};
+for (const [o, b] of [['#cruiseIn', '#cruiseSet'], ['#thrIn', '#thrSet']]) {   // Enter = bam nut ben canh
+  $(o).addEventListener('keydown', (e) => { if (e.key === 'Enter') { $(b).click(); e.target.blur(); } });
+}
+$('#simSpeed').addEventListener('change', (e) => { if (game.on) e.target.blur(); });   // keo xong thi tra phim ve cho tro choi
+$('#gameBtn').onclick = () => {
+  game.on = !game.on;
+  Object.assign(game, { u: 0, steer: 0, obs: [], nextPos: odo + 45, score: 0, hits: 0, hitT: -1e9, missT: -1e9, kL: false, kR: false });
+  adas.tgt = null;
+  if (!game.on && link && S.v >= 3) link.send('RADAR 255 0');   // thoi choi: bao ECU duong trong
+  $('#gameBtn').classList.toggle('active', game.on);
+  $('#gameBtn').textContent = game.on ? 'Dừng lái thử' : 'Bắt đầu lái thử';
+  document.activeElement.blur();
+  if (game.on) mpuStart();
+  if (game.on && (!link || link.kind === 'demo')) { beepPc(0); actx?.resume(); }   // mo khoa am thanh luc nguoi dung bam
+  if (game.on) logLine('Lái thử: nghiêng MPU6050 hoặc bấm ← → để lái, Space để phanh (tắt cruise), phím 1 2 3 để thả vật cản. ECU v3 tự phanh, tự né.', 'dim');
+};
+$('#obsAuto').onclick = () => { if (!game.on) $('#gameBtn').click(); setAuto(!game.auto); document.activeElement.blur(); };
+for (const b of document.querySelectorAll('[data-obs]')) b.onclick = () => { dropObs(+b.dataset.obs); document.activeElement.blur(); };
+setAuto(true);
+$('#mpuZero').onclick = mpuZero;
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#bb').classList.add('hidden'); });
+const typing = (e) => e.target instanceof Element && e.target.matches('input, textarea, select');   // dang go so vao o nhap
+window.addEventListener('keydown', (e) => {
+  if (!game.on || typing(e)) return;
+  if (e.key === 'ArrowLeft') game.kL = true;
+  else if (e.key === 'ArrowRight') game.kR = true;
+  else if (e.key === ' ') { if (!e.repeat) brake(); }
+  else if (e.key === '1' || e.key === '2' || e.key === '3') { if (!e.repeat) dropObs(+e.key); }
+  else return;
+  e.preventDefault();
+});
+window.addEventListener('keyup', (e) => {
+  if (e.key === 'ArrowLeft') game.kL = false;
+  if (e.key === 'ArrowRight') game.kR = false;
+  if (game.on && e.key === ' ' && !typing(e)) e.preventDefault();   // khong bam nham nut dang chon
+});
+window.addEventListener('beforeunload', () => { if (link && link.kind !== 'demo') link.send('DASH 0'); });
+
+buildGauge();
+renderStatus();
+fit();
+requestAnimationFrame(frame);
+logLine('Mở trang bằng Chrome hoặc Edge. Điện thoại điều khiển: cắm USB ESP32, bấm "USB", rồi điện thoại nối ECU-GW. Chỉ laptop: bấm "Kết nối Bluetooth".', 'dim');
+</script>
+</body>
+</html>
